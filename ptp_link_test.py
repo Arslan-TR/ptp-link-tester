@@ -32,6 +32,7 @@ import argparse
 import ipaddress
 import json
 import os
+import random
 import re
 import select
 import signal
@@ -45,7 +46,7 @@ import threading
 import time
 from datetime import datetime
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 DEFAULT_PORT = 52010
 
 MAGIC = b"PTP1"                         # yoklama (istemci -> sunucu)
@@ -58,6 +59,10 @@ MAX_STREAM_SECONDS = 600                # sunucu tarafi guvenlik siniri
 PROBE_SIZE = 64                         # yoklama paketi boyu (sunucu baska boya cevap vermez)
 MAX_STREAMS = 32                        # bir testte en fazla paralel akis
 MAX_CONNS = 64                          # sunucuda ayni anda en fazla TCP baglantisi
+MAX_CONNS_PER_IP = 40                   # tek bir adresten (32 akis + yedek)
+HEADER_SECONDS = 5.0                    # istek basliginin tamami icin toplam sure
+MAX_PATHS = 16                          # kesifte sunucu basina en fazla yol
+VERIFY_SECONDS = 20.0                   # aday adresleri denemek icin toplam sure
 MAX_PEERS = 32                          # kesifte dikkate alinan en fazla sunucu
 
 # Kesif (discovery) sinyalleri
@@ -300,9 +305,15 @@ def disable_udp_connreset(sock):
             pass
 
 
-def recv_line(sock, limit=4096):
+def recv_line(sock, limit=4096, total=HEADER_SECONDS):
+    """Tek satir oku. Sure satirin tamami icindir: bayt bayt gonderen baglantiyi acik tutamaz."""
     buf = b""
+    deadline = time.monotonic() + total
     while b"\n" not in buf:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("baslik zamaninda gelmedi")
+        sock.settimeout(left)
         data = sock.recv(1024)
         if not data:
             break
@@ -425,24 +436,42 @@ class _TCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = os.name != "nt"
 
     def __init__(self, *args, **kwargs):
-        self._slots = threading.BoundedSemaphore(MAX_CONNS)
+        self._conn_lock = threading.Lock()
+        self._conns = {}          # adres -> acik baglanti sayisi
         super().__init__(*args, **kwargs)
 
+    def _take(self, ip):
+        with self._conn_lock:
+            n = self._conns.get(ip, 0)
+            if n >= MAX_CONNS_PER_IP or sum(self._conns.values()) >= MAX_CONNS:
+                return False
+            self._conns[ip] = n + 1
+            return True
+
+    def _give(self, ip):
+        with self._conn_lock:
+            n = self._conns.get(ip, 0) - 1
+            if n > 0:
+                self._conns[ip] = n
+            else:
+                self._conns.pop(ip, None)
+
     def process_request(self, request, client_address):
-        if not self._slots.acquire(blocking=False):  # sinir doldu: yeni baglantiyi kapat
+        ip = client_address[0]
+        if not self._take(ip):  # sinir doldu: yeni baglantiyi kapat
             self.shutdown_request(request)
             return
         try:
             super().process_request(request, client_address)
         except BaseException:
-            self._slots.release()
+            self._give(ip)
             raise
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self._slots.release()
+            self._give(client_address[0])
 
 
 class _TCPServer6(_TCPServer):
@@ -942,7 +971,7 @@ def tcp_hello(target, port, timeout):
         s.connect(sa)
         connect_ms = (time.perf_counter() - t0) * 1000
         send_json_line(s, {"cmd": "hello"})
-        line, _ = recv_line(s)
+        line, _ = recv_line(s, total=timeout - (time.perf_counter() - t0))  # sure: baglanti + yanit
         info = json.loads(line.decode("utf-8"))
         if not isinstance(info, dict) or not valid_id(info.get("id")):
             raise ValueError("gecersiz sunucu yaniti")
@@ -1061,7 +1090,12 @@ def _add_path(peers, info, sa, local_ip, via):
     peer = peers.setdefault(info["id"], {"id": info["id"], "host": info.get("host"),
                                          "port": info.get("port"), "version": info.get("version"),
                                          "paths": {}})
-    old = peer["paths"].get(path["target"])
+    paths = peer["paths"]
+    old = paths.get(path["target"])
+    if old is None and len(paths) >= MAX_PATHS:
+        # Yer kalmadi: rastgele birini degistir. Kesif paketleri kimlik dogrulamasi degildir,
+        # bu yuzden hicbir tur listeyi kalici olarak dolduramasin.
+        del paths[random.choice(list(paths))]
     if old is None or _VIA_RANK[via] < _VIA_RANK[old["via"]]:
         peer["paths"][path["target"]] = path
 
@@ -1194,19 +1228,25 @@ def verify_peers(peers, port, want_id=None, skip=(), hello_timeout=2.0, say=None
     if want_id:
         peers = sorted(peers, key=lambda p: p["id"] != want_id)
     errors = []
-    for peer in peers:
-        for p in peer["paths"]:
-            if p["target"] in skip:
-                continue
-            try:
-                hello = tcp_hello(p["target"], peer.get("port") or port, hello_timeout)
-            except Exception as exc:
-                errors.append("%s: %s" % (p["target"], exc))
-                continue
-            if hello.get("id") != peer["id"]:
-                errors.append("%s: kimlik uyusmadi" % p["target"])
-                continue
-            return p["target"], hello, p
+    deadline = time.monotonic() + VERIFY_SECONDS
+    # Sirayla her sunucudan bir yol dene: cok adres yayan biri digerlerinin sirasini kapatamasin
+    rounds = max((len(peer["paths"]) for peer in peers), default=0)
+    order = [(peer, peer["paths"][i]) for i in range(rounds) for peer in peers if i < len(peer["paths"])]
+    for peer, p in order:
+        if p["target"] in skip:
+            continue
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise LookupError("Adaylar sure icinde dogrulanamadi. " + "; ".join(errors[:4]))
+        try:
+            hello = tcp_hello(p["target"], peer.get("port") or port, min(hello_timeout, left))
+        except Exception as exc:
+            errors.append("%s: %s" % (p["target"], exc))
+            continue
+        if hello.get("id") != peer["id"]:
+            errors.append("%s: kimlik uyusmadi" % p["target"])
+            continue
+        return p["target"], hello, p
     raise LookupError("Sunucu sinyali alindi ama hicbir adresten TCP baglantisi kurulamadi. "
                       + "; ".join(errors[:4]))
 
