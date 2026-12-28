@@ -41,7 +41,7 @@ function Test-Python([string]$exe, [string[]]$pre = @()) {
     try {
         $code = "import sys,tkinter,base64;tkinter.Tcl();assert sys.version_info>=(3,8);print('PTPOK|%d.%d.%d|'%sys.version_info[:3]+base64.b64encode(sys.executable.encode('utf-8')).decode())"
         $ErrorActionPreference = 'Continue'
-        $out = & $exe @pre -E -s -c $code 2>$null | Where-Object { $_ -like 'PTPOK|*' } | Select-Object -First 1
+        $out = & $exe @pre -I -c $code 2>$null | Where-Object { $_ -like 'PTPOK|*' } | Select-Object -First 1
         if ($out) { $p = $out.Split('|', 3); return @{ Version = $p[1]; Exe = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[2])) } }
     } catch {}
     return $null
@@ -112,6 +112,8 @@ function Test-Port([int]$port, [string]$proto) {
 
 Write-Host ''
 Write-Host (Say 'PtP Link Tester - ortam denetimi' 'PtP Link Tester - environment check') -ForegroundColor Cyan
+
+Set-Location -LiteralPath $Here   # baslatildigi klasordeki dosyalar Python'a karismasin
 
 # 1) Program dosyalari
 $missing = @('ptp_link_test.py', 'ptp_gui.pyw' | Where-Object { -not (Test-Path (Join-Path $Here $_)) })
