@@ -26,6 +26,11 @@ ayni kabloya bagli iki makineyi birbirine baglar.
 
 Sadece Python standart kutuphanesi kullanir (Python 3.8+). Harici paket yok,
 DNS sorgusu yok, internet erisimi yok.
+
+English: offline throughput / RTT / jitter / packet-loss tester for a local
+point-to-point link between two computers. Run --mode server on one, then
+--mode client, live or discover on the other. The language follows Windows
+(Turkish or English); use --lang tr|en to choose it.
 """
 
 import argparse
@@ -46,7 +51,7 @@ import threading
 import time
 from datetime import datetime
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 DEFAULT_PORT = 52010
 
 MAGIC = b"PTP1"                         # yoklama (istemci -> sunucu)
@@ -58,7 +63,7 @@ SOCK_BUF = 4 * 1024 * 1024              # SO_SNDBUF / SO_RCVBUF hedefi
 MAX_STREAM_SECONDS = 600                # sunucu tarafi guvenlik siniri
 PROBE_SIZE = 64                         # yoklama paketi boyu (sunucu baska boya cevap vermez)
 MAX_STREAMS = 32                        # bir testte en fazla paralel akis
-MAX_CONNS = 64                          # sunucuda ayni anda en fazla TCP baglantisi
+MAX_CONNS = 128                         # sunucuda ayni anda en fazla TCP baglantisi
 MAX_CONNS_PER_IP = 40                   # tek bir adresten (32 akis + yedek)
 HEADER_SECONDS = 5.0                    # istek basliginin tamami icin toplam sure
 MAX_PATHS = 16                          # kesifte sunucu basina en fazla yol
@@ -75,6 +80,329 @@ IPV6_MULTICAST_IF = getattr(socket, "IPV6_MULTICAST_IF", 9)
 IPV6_JOIN_GROUP = getattr(socket, "IPV6_JOIN_GROUP", 12)
 
 _print_lock = threading.Lock()
+
+
+# --------------------------------------------------------------------------- #
+# Dil: metinler kaynakta Turkce, T() secili dile cevirir (source text is Turkish; T() translates)
+# --------------------------------------------------------------------------- #
+EN = {
+    "  (APIPA: bu adaptore IP atanmamis - statik IP verin)":
+        "  (APIPA: this adapter has no IP address - assign a static IP)",
+    "  (sanal adaptor olabilir: WSL/Hyper-V/Docker)":
+        "  (may be a virtual adapter: WSL/Hyper-V/Docker)",
+    "baslik zamaninda gelmedi":
+        "request header timed out",
+    "istek basligi cok uzun":
+        "request header too long",
+    "[%s] %s akis #%s hata: %s":
+        "[%s] %s stream #%s error: %s",
+    "[%s] %s -> DOWNLOAD testi basladi":
+        "[%s] %s -> DOWNLOAD test started",
+    "[%s] %s -> DOWNLOAD bitti (akis #0: %s, %.1f s)":
+        "[%s] %s -> DOWNLOAD finished (stream #0: %s, %.1f s)",
+    "[%s] %s -> UPLOAD testi basladi":
+        "[%s] %s -> UPLOAD test started",
+    "[%s] %s -> UPLOAD bitti (akis #0: %s, %.1f s)":
+        "[%s] %s -> UPLOAD finished (stream #0: %s, %.1f s)",
+    "[%s] Kesif sinyali alindi: %s  (karsi makine: %s)":
+        "[%s] Discovery signal received: %s  (other computer: %s)",
+    "Windows bu portu ayirmis olabilir (Hyper-V / WSL / Docker) ya da baska bir program kullaniyor. Ayrilmis portlar: netsh int ipv4 show excludedportrange protocol=udp. Iki makinede de ayni baska portu secin.":
+        "Windows may have reserved this port (Hyper-V / WSL / Docker), or another program is using it. Reserved ports: netsh int ipv4 show excludedportrange protocol=udp. Choose another port, the same one on both computers.",
+    "Port baska bir program tarafindan kullaniliyor olabilir. Iki makinede de ayni baska portu secin.":
+        "Another program may be using the port. Choose another port, the same one on both computers.",
+    " Local PtP Link Tester v%s  -  SERVER modu":
+        " Local PtP Link Tester v%s  -  SERVER mode",
+    "HATA: port %d acilamadi: %s":
+        "ERROR: could not open port %d: %s",
+    " Bagli ag bagdastiricilari:":
+        " Connected network adapters:",
+    "   (bilgi alinamadi)":
+        "   (no information available)",
+    " Dinleniyor : TCP+UDP port %d  (IPv4%s)":
+        " Listening  : TCP+UDP port %d  (IPv4%s)",
+    " Kesif isareti yayiliyor (id %s). Karsi uc IP girmeden bulabilir:":
+        " Broadcasting discovery beacon (id %s). The other side can find it without an IP:",
+    " Durdurmak icin CTRL + C":
+        " Press CTRL + C to stop",
+    "\nSunucu durduruluyor...":
+        "\nStopping server...",
+    "\r  Yoklama %3d/%d  kayip: %d ":
+        "\r  Probe %3d/%d  lost: %d ",
+    "akis #%d: %s":
+        "stream #%d: %s",
+    "  (isinma, sayilmaz)":
+        "  (warm-up, not counted)",
+    "gecersiz sunucu yaniti":
+        "invalid server reply",
+    "  Sunucuya ulasilamadi. Kontrol edin:":
+        "  Could not reach the server. Check:",
+    "   1) Karsi makinede 'python ptp_link_test.py --mode server' calisiyor mu?":
+        "   1) Is 'python ptp_link_test.py --mode server' running on the other computer?",
+    "   2) Hedef IP dogru mu? (%s) Sunucu ekranindaki IP listesine bakin.":
+        "   2) Is the target IP correct? (%s) See the IP list on the server screen.",
+    "   3) Windows Guvenlik Duvari: sunucu makinede TCP+UDP %d gelen izni var mi?":
+        "   3) Windows Firewall: is inbound TCP+UDP %d allowed on the server computer?",
+    "      Interneti olmayan ag 'Ortak/Public' profiline duser; izni oraya da verin.":
+        "      A network without internet gets the 'Public' profile; allow it there too.",
+    "   4) Iki makine ayni alt agda mi? (or. 192.168.2.10 / 192.168.2.20, mask 255.255.255.0)":
+        "   4) Are both computers in the same subnet? (e.g. 192.168.2.10 / 192.168.2.20, mask 255.255.255.0)",
+    "   5) Laptopta Wi-Fi acik ve ayni alt agdaysa trafik yanlis arayuzden gidebilir.":
+        "   5) If Wi-Fi is on and in the same subnet, traffic may take the wrong adapter.",
+    "   6) Kesif isareti hic gelmiyorsa: kablo / PoE / Tenda kopru baglantisini kontrol edin.":
+        "   6) If no discovery beacon arrives at all: check the cable / PoE / wireless bridge.",
+    "%s  <-  yerel %s  [%s]":
+        "%s  <-  local %s  [%s]",
+    "NOT: sunucu bu makinede (loopback). Gercek PtP linki olculmuyor.":
+        "NOTE: the server is on this computer (loopback). The real PtP link is not being measured.",
+    "UYARI: trafik Wi-Fi (%s) uzerinden gidiyor; PtP yerine kablosuz ag olculur. Wi-Fi'i kapatin.":
+        "WARNING: traffic goes over Wi-Fi (%s); this measures the wireless network, not the PtP link. Turn Wi-Fi off.",
+    "UYARI: trafik sanal bir bagdastiricidan (%s) gidiyor; yanlis yol olabilir.":
+        "WARNING: traffic goes through a virtual adapter (%s); this may be the wrong path.",
+    "UYARI: %s baglanti hizi %s. Sonuc ~%d Mbps ile sinirli kalir (kablo / port / PoE adaptoru).":
+        "WARNING: %s link speed is %s. The result is limited to ~%d Mbps (cable / port / PoE adapter).",
+    "Adaylar sure icinde dogrulanamadi. ":
+        "Candidates could not be verified in time. ",
+    "%s: kimlik uyusmadi":
+        "%s: identity mismatch",
+    "Sunucu sinyali alindi ama hicbir adresten TCP baglantisi kurulamadi. ":
+        "Server signal received, but no address accepted a TCP connection. ",
+    "  %s baska bir sunucu (id %s); ag taraniyor...":
+        "  %s is a different server (id %s); scanning the network...",
+    "  %s adresine ulasilamadi (%s); ag taraniyor...":
+        "  Could not reach %s (%s); scanning the network...",
+    "Agda hicbir PtP sunucu sinyali alinamadi (karsi makinede sunucu acik mi, kablo / Tenda bagli mi?).":
+        "No PtP server signal on the network (is the server running on the other computer, is the cable / bridge connected?).",
+    "  Sinyal: %s (id %s) - %d yol":
+        "  Signal: %s (id %s) - %d path(s)",
+    "Kablolu bagdastirici bagli degil (%s: kablo yok). Kablo / PoE adaptoru / Tenda bagliligini kontrol edin.":
+        "Wired adapter not connected (%s: no cable). Check the cable / PoE adapter / bridge.",
+    "  ...hala araniyor (%d. deneme, %d sn)":
+        "  ...still searching (attempt %d, %d s)",
+    "[%s] %s -> yeni yol: %s":
+        "[%s] %s -> new path: %s",
+    "[%s] 3 sn yanit yok - baglanti yeniden araniyor...":
+        "[%s] No reply for 3 s - searching for the connection again...",
+    "Kesif":
+        "Discovery",
+    "  %s  (aramaya devam ediliyor)":
+        "  %s  (still searching)",
+    "Sunucu yeniden bulundu":
+        "Server found again",
+    "Daha iyi bir yol bulundu":
+        "Better path found",
+    "UDP yoklamalarinin hicbiri donmedi: guvenlik duvari UDP %d'yi engelliyor olabilir.":
+        "No UDP probe came back: a firewall may be blocking UDP %d.",
+    "Paket kaybi yuksek (%%%.1f). Hizalama, parazit veya sinyal doygunlugu (TX power) kontrol edin.":
+        "High packet loss (%.1f%%). Check alignment, interference or signal saturation (TX power).",
+    "Az miktarda paket kaybi var (%%%.1f). Canli modda izleyin.":
+        "Some packet loss (%.1f%%). Watch it in live mode.",
+    "Ortalama RTT 150 m PtP icin yuksek (%.1f ms; tipik 1-3 ms).":
+        "Average RTT is high for a 150 m PtP link (%.1f ms; typical 1-3 ms).",
+    "Jitter yuksek (%.1f ms). Kanal paraziti / yeniden iletim olasi.":
+        "High jitter (%.1f ms). Channel interference / retransmissions are likely.",
+    "%s ~%.0f Mbps: bir Ethernet ucu 100 Mbps'te kilitli olabilir (kablo/port/PoE adaptoru).":
+        "%s ~%.0f Mbps: one Ethernet end may be stuck at 100 Mbps (cable/port/PoE adapter).",
+    "%s %.0f Mbps: 11ac PtP icin dusuk. Sinyal (dBm), kanal genisligi (80 MHz) ve parazit kontrol edin.":
+        "%s %.0f Mbps: low for 11ac PtP. Check signal (dBm), channel width (80 MHz) and interference.",
+    "%s saniyelik hizlar cok dalgalaniyor (%.0f - %.0f Mbps).":
+        "%s per-second speed fluctuates a lot (%.0f - %.0f Mbps).",
+    "Upload/Download arasinda belirgin asimetri var: bir uctaki sinyal/TX power veya hizalama farkli olabilir.":
+        "Upload and download differ clearly: signal/TX power or alignment may differ at one end.",
+    "Belirgin bir sorun tespit edilmedi.":
+        "No obvious problem found.",
+    " OZET RAPOR  -  %s":
+        " SUMMARY  -  %s",
+    " Hedef          : %s:%d  (%s)":
+        " Target         : %s:%d  (%s)",
+    " Yol            : %s":
+        " Path           : %s",
+    " Kaynak arayuz  : %s":
+        " Source address : %s",
+    " Sistem ping    : %d/%d yanit":
+        " System ping    : %d/%d replies",
+    " GECIKME (UDP, %d yoklama)":
+        " LATENCY (UDP, %d probes)",
+    "   RTT min/ort/max : %s / %s / %s ms":
+        "   RTT min/avg/max : %s / %s / %s ms",
+    "   Jitter          : %s ms   (std sapma %s ms)":
+        "   Jitter          : %s ms   (std dev %s ms)",
+    "   Paket kaybi     : %%%.2f  (%d/%d yanit)":
+        "   Packet loss     : %.2f%%  (%d/%d replies)",
+    "   Ortalama hiz    : %.1f Mbps   (%d paralel akis)":
+        "   Average speed   : %.1f Mbps   (%d parallel streams)",
+    "   Aktarilan veri  : %s  /  %.1f s":
+        "   Data transferred: %s  /  %.1f s",
+    "   Saniyelik min/max: %s / %s Mbps":
+        "   Per-second min/max: %s / %s Mbps",
+    "   Hatalar         : %s":
+        "   Errors          : %s",
+    " DEGERLENDIRME":
+        " ASSESSMENT",
+    " Sonuclar kaydedildi: %s":
+        " Results saved: %s",
+    " HATA: JSON kaydedilemedi: %s":
+        " ERROR: could not save JSON: %s",
+    " Local PtP Link Tester v%s  -  CLIENT (tam test)":
+        " Local PtP Link Tester v%s  -  CLIENT (full test)",
+    "[1/4] Sunucu araniyor / dogrulaniyor%s":
+        "[1/4] Finding / verifying the server%s",
+    " (otomatik kesif)":
+        " (automatic discovery)",
+    " (once %s)":
+        " (%s first)",
+    "  Bulunana kadar durmadan aranir. Vazgecmek icin CTRL + C":
+        "  Keeps searching until found. Press CTRL + C to give up",
+    "  Sunucu      : %s (v%s, id %s), TCP baglanti %.2f ms":
+        "  Server      : %s (v%s, id %s), TCP connect %.2f ms",
+    "  Yol         : %s":
+        "  Path        : %s",
+    "  Sistem ping : %d/%d yanit%s":
+        "  System ping : %d/%d replies%s",
+    "  Not: ICMP (ping) karsi tarafta engelli olabilir; TCP/UDP testleri bundan bagimsizdir.":
+        "  Note: ICMP (ping) may be blocked on the other side; the TCP/UDP tests do not depend on it.",
+    "  Sistem ping calistirilamadi: %s":
+        "  Could not run system ping: %s",
+    "[2/4] Gecikme / jitter / kayip testi (%d yoklama, %.0f ms aralik)":
+        "[2/4] Latency / jitter / loss test (%d probes, %.0f ms apart)",
+    "[2/4] Gecikme testi atlandi":
+        "[2/4] Latency test skipped",
+    "[3/4] Upload testi (%d s + %d s isinma, %d akis)":
+        "[3/4] Upload test (%d s + %d s warm-up, %d streams)",
+    "[3/4] Upload testi atlandi":
+        "[3/4] Upload test skipped",
+    "[4/4] Download testi (%d s + %d s isinma, %d akis)":
+        "[4/4] Download test (%d s + %d s warm-up, %d streams)",
+    "[4/4] Download testi atlandi":
+        "[4/4] Download test skipped",
+    "\nTest kullanici tarafindan durduruldu; o ana kadarki sonuclar raporlaniyor.":
+        "\nTest stopped by the user; reporting the results so far.",
+    "\nHATA: test sirasinda baglanti sorunu: %s":
+        "\nERROR: connection problem during the test: %s",
+    "Sunucu araniyor%s...":
+        "Searching for the server%s...",
+    " CANLI IZLEME  -  hedef %s:%d   (%d yoklama/sn, zaman asimi %.0f ms)":
+        " LIVE MONITOR  -  target %s:%d   (%d probes/s, timeout %.0f ms)",
+    " Yol: %s":
+        " Path: %s",
+    " Baglanti koparsa / daha iyi yol cikarsa otomatik yeniden aranir. Cikis: CTRL + C":
+        " Searches again if the link drops or a better path appears. Exit: CTRL + C",
+    " Saat      RTT ort  (min / max)      Jitter   Kayip   Top.kayip  Durum":
+        " Time      RTT avg  (min / max)      Jitter   Loss    Tot.loss   Status",
+    " %s       -- ms (  --  /   --  )      -- ms  %5.1f%%  %6.2f%%    YANIT YOK":
+        " %s       -- ms (  --  /   --  )      -- ms  %5.1f%%  %6.2f%%    NO REPLY",
+    " Canli izleme ozeti: %d sn, %d yoklama, kayip %%%.2f, RTT ort %s ms, jitter %s ms":
+        " Live summary: %d s, %d probes, loss %.2f%%, RTT avg %s ms, jitter %s ms",
+    "Kesif sinyali gonderiliyor (tum bagdastiricilar, IPv4 yayin + IPv6 coklu yayin)...":
+        "Sending discovery signal (all adapters, IPv4 broadcast + IPv6 multicast)...",
+    "Hicbir sunucu bulunamadi.":
+        "No server found.",
+    "(otomatik)":
+        "(automatic)",
+    "Sunucu %s  (id %s, v%s)":
+        "Server %s  (id %s, v%s)",
+    "Dogrulanan en iyi yol: %s":
+        "Best verified path: %s",
+    "HATA: %s":
+        "ERROR: %s",
+    "Local PtP Link Tester - internetsiz yerel ag hiz/gecikme testi (Tenda O9 PtP).":
+        "Local PtP Link Tester - offline speed/latency test for a local point-to-point link.",
+    "server: dinle | client: tam test | live: canli izleme | discover: sunuculari listele":
+        "server: listen | client: full test | live: live monitor | discover: list servers",
+    "Sunucu IP'si (istege bagli; verilmezse / ulasilamazsa otomatik bulunur)":
+        "Server IP (optional; found automatically if missing or unreachable)",
+    "TCP+UDP port":
+        "TCP+UDP port",
+    "Sunucu dinleme adresi":
+        "Address the server listens on",
+    "Her hiz testinin olcum suresi (sn)":
+        "Measuring time of each speed test (s)",
+    "Hiz testinde sayilmayan isinma suresi (sn)":
+        "Warm-up time not counted in the speed test (s)",
+    "Paralel TCP akis sayisi":
+        "Number of parallel TCP streams",
+    "Gecikme testi yoklama sayisi":
+        "Number of probes in the latency test",
+    "Yoklamalar arasi sure (sn)":
+        "Time between probes (s)",
+    "Yoklama zaman asimi (sn)":
+        "Probe timeout (s)",
+    "TCP baglanti zaman asimi (sn)":
+        "TCP connect timeout (s)",
+    "Calistirilacak testler (virgulle): latency,upload,download":
+        "Tests to run (comma separated): latency,upload,download",
+    "Sistem ping kontrolunu atla":
+        "Skip the system ping check",
+    "Canli modda saniyedeki yoklama sayisi":
+        "Probes per second in live mode",
+    "Client testinden sonra canli izlemeye gec":
+        "Switch to live mode after the client test",
+    "DOSYA":
+        "FILE",
+    "Sonuclari JSON dosyasina kaydet":
+        "Save the results to a JSON file",
+    "Dil: auto = Windows dili Turkce ise Turkce, degilse Ingilizce":
+        "Language: auto = Turkish if Windows is in Turkish, otherwise English",
+    "HATA: --target gecerli bir IP adresi olmali (or. 192.168.2.10 veya fe80::1%12).":
+        "ERROR: --target must be a valid IP address (e.g. 192.168.2.10 or fe80::1%12).",
+    "HATA: --streams 1-%d, --duration 1-%d, --count >= 1 ve --interval > 0 olmali.":
+        "ERROR: --streams must be 1-%d, --duration 1-%d, --count >= 1 and --interval > 0.",
+    "\nDurduruldu.":
+        "\nStopped.",
+    "kablolu":
+        "wired",
+    "KABLOSUZ":
+        "WIRELESS",
+    "sanal":
+        "virtual",
+    "bu makine":
+        "this computer",
+    "tur bilinmiyor":
+        "unknown type",
+    "MUKEMMEL":
+        "EXCELLENT",
+    "IYI":
+        "GOOD",
+    "ORTA":
+        "FAIR",
+    "KOTU":
+        "POOR",
+    "YANIT YOK":
+        "NO REPLY",
+    "yanit":
+        "reply",
+    "isaret":
+        "beacon",
+    "yanit-yayin":
+        "bcast-reply",
+    "manuel":
+        "manual",
+}
+LANG = "tr"
+
+
+def detect_lang():
+    """Sistem dili Turkce ise 'tr', degilse 'en'."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            return "tr" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x1F else "en"
+        except Exception:
+            return "en"
+    env = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    return "tr" if env.lower().startswith("tr") else "en"
+
+
+def set_lang(code="auto"):
+    global LANG
+    LANG = code if code in ("tr", "en") else detect_lang()
+    return LANG
+
+
+def T(text):
+    return EN.get(text, text) if LANG == "en" else text
+
+
+set_lang()
 
 
 # --------------------------------------------------------------------------- #
@@ -127,9 +455,9 @@ def local_ipv4s():
 
 def ip_note(ip):
     if ip.startswith("169.254."):
-        return "  (APIPA: bu adaptore IP atanmamis - statik IP verin)"
+        return T("  (APIPA: bu adaptore IP atanmamis - statik IP verin)")
     if ip.startswith("172."):
-        return "  (sanal adaptor olabilir: WSL/Hyper-V/Docker)"
+        return T("  (sanal adaptor olabilir: WSL/Hyper-V/Docker)")
     return ""
 
 
@@ -312,14 +640,14 @@ def recv_line(sock, limit=4096, total=HEADER_SECONDS):
     while b"\n" not in buf:
         left = deadline - time.monotonic()
         if left <= 0:
-            raise socket.timeout("baslik zamaninda gelmedi")
+            raise socket.timeout(T("baslik zamaninda gelmedi"))
         sock.settimeout(left)
         data = sock.recv(1024)
         if not data:
             break
         buf += data
         if len(buf) > limit:
-            raise ValueError("istek basligi cok uzun")
+            raise ValueError(T("istek basligi cok uzun"))
     line, _, rest = buf.partition(b"\n")
     return line, rest
 
@@ -386,12 +714,12 @@ class _Handler(socketserver.BaseRequestHandler):
             elif cmd == "upload":
                 self._upload(sock, peer, stream, len(rest))
         except Exception as exc:  # baglanti hatalari sunucuyu durdurmamali
-            log("[%s] %s akis #%s hata: %s" % (now_str(), peer, stream, exc))
+            log(T("[%s] %s akis #%s hata: %s") % (now_str(), peer, stream, exc))
 
     @staticmethod
     def _download(sock, peer, stream):
         if stream == 0:
-            log("[%s] %s -> DOWNLOAD testi basladi" % (now_str(), peer))
+            log(T("[%s] %s -> DOWNLOAD testi basladi") % (now_str(), peer))
         payload = memoryview(os.urandom(CHUNK))
         sock.settimeout(10)
         sent = 0
@@ -403,13 +731,13 @@ class _Handler(socketserver.BaseRequestHandler):
             pass  # istemci baglantiyi kapatti -> normal bitis
         dt = time.perf_counter() - t0
         if stream == 0:
-            log("[%s] %s -> DOWNLOAD bitti (akis #0: %s, %.1f s)"
+            log(T("[%s] %s -> DOWNLOAD bitti (akis #0: %s, %.1f s)")
                 % (now_str(), peer, fmt_bytes(sent), dt))
 
     @staticmethod
     def _upload(sock, peer, stream, already):
         if stream == 0:
-            log("[%s] %s -> UPLOAD testi basladi" % (now_str(), peer))
+            log(T("[%s] %s -> UPLOAD testi basladi") % (now_str(), peer))
         buf = bytearray(CHUNK)
         mv = memoryview(buf)
         got = already
@@ -425,7 +753,7 @@ class _Handler(socketserver.BaseRequestHandler):
             pass
         dt = time.perf_counter() - t0
         if stream == 0:
-            log("[%s] %s -> UPLOAD bitti (akis #0: %s, %.1f s)"
+            log(T("[%s] %s -> UPLOAD bitti (akis #0: %s, %.1f s)")
                 % (now_str(), peer, fmt_bytes(got), dt))
 
 
@@ -623,7 +951,7 @@ class LinkServer:
         if key in self._seen or len(self._seen) >= 256:
             return
         self._seen.add(key)
-        log("[%s] Kesif sinyali alindi: %s  (karsi makine: %s)" % (now_str(), key, clean_text(q.get("host"))))
+        log(T("[%s] Kesif sinyali alindi: %s  (karsi makine: %s)") % (now_str(), key, clean_text(q.get("host"))))
 
     def _beacon_loop(self):
         pkt = B_MAGIC + json.dumps(self.ident).encode("utf-8")
@@ -673,7 +1001,7 @@ def adapter_report():
         elif not e["ip"].startswith("127."):
             r["v4"].append(e["ip"])
     for alias, r in rows.items():
-        lines.append("%s (%s, %s): %s" % (alias, KIND_TEXT[r["kind"]], fmt_speed(r["speed"]),
+        lines.append("%s (%s, %s): %s" % (alias, T(KIND_TEXT[r["kind"]]), fmt_speed(r["speed"]),
                                            ", ".join(r["v4"] + r["v6"][:1]) or "-"))
     return lines
 
@@ -681,40 +1009,40 @@ def adapter_report():
 def port_error_hint(exc):
     """Port acilamadiginda olasi neden (WinError 10013: Windows portu ayirmis olabilir)."""
     if getattr(exc, "winerror", None) == 10013:
-        return ("Windows bu portu ayirmis olabilir (Hyper-V / WSL / Docker) ya da baska bir program "
+        return (T("Windows bu portu ayirmis olabilir (Hyper-V / WSL / Docker) ya da baska bir program "
                 "kullaniyor. Ayrilmis portlar: netsh int ipv4 show excludedportrange protocol=udp. "
-                "Iki makinede de ayni baska portu secin.")
-    return "Port baska bir program tarafindan kullaniliyor olabilir. Iki makinede de ayni baska portu secin."
+                "Iki makinede de ayni baska portu secin."))
+    return T("Port baska bir program tarafindan kullaniliyor olabilir. Iki makinede de ayni baska portu secin.")
 
 
 def run_server(args):
     log("=" * 64)
-    log(" Local PtP Link Tester v%s  -  SERVER modu" % VERSION)
+    log(T(" Local PtP Link Tester v%s  -  SERVER modu") % VERSION)
     log("=" * 64)
     srv = LinkServer(args.port, args.bind)
     try:
         srv.start()
     except OSError as exc:
-        log("HATA: port %d acilamadi: %s" % (args.port, exc))
+        log(T("HATA: port %d acilamadi: %s") % (args.port, exc))
         log(port_error_hint(exc) + " (--port)")
         return 2
     rep = adapter_report()
-    log(" Bagli ag bagdastiricilari:")
-    for ln in rep or ["   (bilgi alinamadi)"]:
+    log(T(" Bagli ag bagdastiricilari:"))
+    for ln in rep or [T("   (bilgi alinamadi)")]:
         log("   * " + ln)
     if not rep:
         for ip in local_ipv4s():
             log("   * %s%s" % (ip, ip_note(ip)))
-    log(" Dinleniyor : TCP+UDP port %d  (IPv4%s)" % (args.port, " + IPv6" if srv.ipv6 else ""))
-    log(" Kesif isareti yayiliyor (id %s). Karsi uc IP girmeden bulabilir:" % srv.ident["id"])
+    log(T(" Dinleniyor : TCP+UDP port %d  (IPv4%s)") % (args.port, " + IPv6" if srv.ipv6 else ""))
+    log(T(" Kesif isareti yayiliyor (id %s). Karsi uc IP girmeden bulabilir:") % srv.ident["id"])
     log("   python ptp_link_test.py --mode client")
-    log(" Durdurmak icin CTRL + C")
+    log(T(" Durdurmak icin CTRL + C"))
     log("-" * 64)
     try:
         while True:
             time.sleep(0.5)
     except KeyboardInterrupt:
-        log("\nSunucu durduruluyor...")
+        log(T("\nSunucu durduruluyor..."))
     finally:
         srv.shutdown()
     return 0
@@ -795,7 +1123,7 @@ def run_latency(target, port, count, interval, timeout):
             samples.append(prober.probe())
             lost = samples.count(None)
             with _print_lock:
-                sys.stdout.write("\r  Yoklama %3d/%d  kayip: %d " % (i + 1, count, lost))
+                sys.stdout.write(T("\r  Yoklama %3d/%d  kayip: %d ") % (i + 1, count, lost))
                 sys.stdout.flush()
             wait = t_start + (i + 1) * interval - time.perf_counter()
             if wait > 0:
@@ -846,7 +1174,7 @@ def run_throughput(target, port, direction, duration, omit, streams, timeout):
                 counters[i] += n
         except OSError as exc:
             if not stop.is_set():
-                errors.append("akis #%d: %s" % (i, exc))
+                errors.append(T("akis #%d: %s") % (i, exc))
 
     def tx(i, s):
         payload = memoryview(os.urandom(CHUNK))
@@ -856,7 +1184,7 @@ def run_throughput(target, port, direction, duration, omit, streams, timeout):
                 counters[i] += s.send(payload)
         except OSError as exc:
             if not stop.is_set():
-                errors.append("akis #%d: %s" % (i, exc))
+                errors.append(T("akis #%d: %s") % (i, exc))
 
     worker = rx if direction == "download" else tx
     threads = [threading.Thread(target=worker, args=(i, s), daemon=True)
@@ -887,7 +1215,7 @@ def run_throughput(target, port, direction, duration, omit, streams, timeout):
             omit_bytes, t_omit = b, now
         if not warm:
             intervals.append(round(mbps, 2))
-        log("  [%5.1f s] %8.1f Mbps%s" % (elapsed, mbps, "  (isinma, sayilmaz)" if warm else ""))
+        log("  [%5.1f s] %8.1f Mbps%s" % (elapsed, mbps, T("  (isinma, sayilmaz)") if warm else ""))
         last_b, last_t = b, now
         if elapsed >= total - 1e-3:
             break
@@ -974,7 +1302,7 @@ def tcp_hello(target, port, timeout):
         line, _ = recv_line(s, total=timeout - (time.perf_counter() - t0))  # sure: baglanti + yanit
         info = json.loads(line.decode("utf-8"))
         if not isinstance(info, dict) or not valid_id(info.get("id")):
-            raise ValueError("gecersiz sunucu yaniti")
+            raise ValueError(T("gecersiz sunucu yaniti"))
         info = {"ok": True, "id": info["id"], "host": clean_text(info.get("host")),
                 "version": clean_text(info.get("version"), 16)}
         info["tcp_connect_ms"] = round(connect_ms, 3)
@@ -1001,14 +1329,14 @@ def _route_hint(target):
 
 def print_unreachable_help(target, port):
     log("")
-    log("  Sunucuya ulasilamadi. Kontrol edin:")
-    log("   1) Karsi makinede 'python ptp_link_test.py --mode server' calisiyor mu?")
-    log("   2) Hedef IP dogru mu? (%s) Sunucu ekranindaki IP listesine bakin." % target)
-    log("   3) Windows Guvenlik Duvari: sunucu makinede TCP+UDP %d gelen izni var mi?" % port)
-    log("      Interneti olmayan ag 'Ortak/Public' profiline duser; izni oraya da verin.")
-    log("   4) Iki makine ayni alt agda mi? (or. 192.168.2.10 / 192.168.2.20, mask 255.255.255.0)")
-    log("   5) Laptopta Wi-Fi acik ve ayni alt agdaysa trafik yanlis arayuzden gidebilir.")
-    log("   6) Kesif isareti hic gelmiyorsa: kablo / PoE / Tenda kopru baglantisini kontrol edin.")
+    log(T("  Sunucuya ulasilamadi. Kontrol edin:"))
+    log(T("   1) Karsi makinede 'python ptp_link_test.py --mode server' calisiyor mu?"))
+    log(T("   2) Hedef IP dogru mu? (%s) Sunucu ekranindaki IP listesine bakin.") % target)
+    log(T("   3) Windows Guvenlik Duvari: sunucu makinede TCP+UDP %d gelen izni var mi?") % port)
+    log(T("      Interneti olmayan ag 'Ortak/Public' profiline duser; izni oraya da verin."))
+    log(T("   4) Iki makine ayni alt agda mi? (or. 192.168.2.10 / 192.168.2.20, mask 255.255.255.0)"))
+    log(T("   5) Laptopta Wi-Fi acik ve ayni alt agdaysa trafik yanlis arayuzden gidebilir."))
+    log(T("   6) Kesif isareti hic gelmiyorsa: kablo / PoE / Tenda kopru baglantisini kontrol edin."))
 
 
 # --------------------------------------------------------------------------- #
@@ -1053,10 +1381,10 @@ def path_for_target(target, via="manuel"):
 
 
 def describe_path(p):
-    bits = [p.get("iface") or "?", KIND_TEXT.get(p["kind"], p["kind"])]
+    bits = [p.get("iface") or "?", T(KIND_TEXT.get(p["kind"], p["kind"]))]
     if p.get("speed"):
         bits.append(fmt_speed(p["speed"]))
-    return "%s  <-  yerel %s  [%s]" % (p["target"], p.get("local") or p["family"], " / ".join(bits))
+    return T("%s  <-  yerel %s  [%s]") % (p["target"], p.get("local") or p["family"], " / ".join(bits))
 
 
 def speed_warning(p):
@@ -1064,16 +1392,16 @@ def speed_warning(p):
     if not p:
         return None
     if p["kind"] == "loopback":
-        return "NOT: sunucu bu makinede (loopback). Gercek PtP linki olculmuyor."
+        return T("NOT: sunucu bu makinede (loopback). Gercek PtP linki olculmuyor.")
     if p["kind"] == "wireless":
-        return ("UYARI: trafik Wi-Fi (%s) uzerinden gidiyor; PtP yerine kablosuz ag olculur. "
-                "Wi-Fi'i kapatin." % p["iface"])
+        return (T("UYARI: trafik Wi-Fi (%s) uzerinden gidiyor; PtP yerine kablosuz ag olculur. "
+                "Wi-Fi'i kapatin.") % p["iface"])
     if p["kind"] == "virtual":
-        return "UYARI: trafik sanal bir bagdastiricidan (%s) gidiyor; yanlis yol olabilir." % p["iface"]
+        return T("UYARI: trafik sanal bir bagdastiricidan (%s) gidiyor; yanlis yol olabilir.") % p["iface"]
     sp = p.get("speed") or 0
     if p["kind"] == "wired" and 0 < sp < 1e9:
-        return ("UYARI: %s baglanti hizi %s. Sonuc ~%d Mbps ile sinirli kalir "
-                "(kablo / port / PoE adaptoru)." % (p["iface"], fmt_speed(sp), sp * 0.94 / 1e6))
+        return (T("UYARI: %s baglanti hizi %s. Sonuc ~%d Mbps ile sinirli kalir "
+                "(kablo / port / PoE adaptoru).") % (p["iface"], fmt_speed(sp), sp * 0.94 / 1e6))
     return None
 
 
@@ -1093,9 +1421,12 @@ def _add_path(peers, info, sa, local_ip, via):
     paths = peer["paths"]
     old = paths.get(path["target"])
     if old is None and len(paths) >= MAX_PATHS:
-        # Yer kalmadi: rastgele birini degistir. Kesif paketleri kimlik dogrulamasi degildir,
-        # bu yuzden hicbir tur listeyi kalici olarak dolduramasin.
-        del paths[random.choice(list(paths))]
+        # Yer kalmadi: en az guvenilir turden rastgele birini degistir
+        # (dogrulanmamis isaret, soruya gelen yanitin yerini alamaz).
+        worst = max(_VIA_RANK[q["via"]] for q in paths.values())
+        if worst < _VIA_RANK[via]:
+            return
+        del paths[random.choice([t for t, q in paths.items() if _VIA_RANK[q["via"]] == worst])]
     if old is None or _VIA_RANK[via] < _VIA_RANK[old["via"]]:
         peer["paths"][path["target"]] = path
 
@@ -1232,22 +1563,23 @@ def verify_peers(peers, port, want_id=None, skip=(), hello_timeout=2.0, say=None
     # Sirayla her sunucudan bir yol dene: cok adres yayan biri digerlerinin sirasini kapatamasin
     rounds = max((len(peer["paths"]) for peer in peers), default=0)
     order = [(peer, peer["paths"][i]) for i in range(rounds) for peer in peers if i < len(peer["paths"])]
+    order.sort(key=lambda c: bool(want_id) and c[0]["id"] != want_id)  # aranan sunucunun tum yollari once
     for peer, p in order:
         if p["target"] in skip:
             continue
         left = deadline - time.monotonic()
         if left <= 0:
-            raise LookupError("Adaylar sure icinde dogrulanamadi. " + "; ".join(errors[:4]))
+            raise LookupError(T("Adaylar sure icinde dogrulanamadi. ") + "; ".join(errors[:4]))
         try:
             hello = tcp_hello(p["target"], peer.get("port") or port, min(hello_timeout, left))
         except Exception as exc:
             errors.append("%s: %s" % (p["target"], exc))
             continue
         if hello.get("id") != peer["id"]:
-            errors.append("%s: kimlik uyusmadi" % p["target"])
+            errors.append(T("%s: kimlik uyusmadi") % p["target"])
             continue
         return p["target"], hello, p
-    raise LookupError("Sunucu sinyali alindi ama hicbir adresten TCP baglantisi kurulamadi. "
+    raise LookupError(T("Sunucu sinyali alindi ama hicbir adresten TCP baglantisi kurulamadi. ")
                       + "; ".join(errors[:4]))
 
 
@@ -1260,16 +1592,16 @@ def find_server(port=DEFAULT_PORT, preferred=None, want_id=None, timeout=1.5, sa
             hello = tcp_hello(preferred, port, 2.0)
             if not want_id or hello.get("id") == want_id:
                 return preferred, hello, path_for_target(preferred)
-            say("  %s baska bir sunucu (id %s); ag taraniyor..." % (preferred, hello.get("id")))
+            say(T("  %s baska bir sunucu (id %s); ag taraniyor...") % (preferred, hello.get("id")))
         except Exception as exc:
-            say("  %s adresine ulasilamadi (%s); ag taraniyor..." % (preferred, exc))
+            say(T("  %s adresine ulasilamadi (%s); ag taraniyor...") % (preferred, exc))
         tried.add(preferred)
     peers = discover(port, timeout)
     if not peers:
-        raise LookupError("Agda hicbir PtP sunucu sinyali alinamadi "
-                          "(karsi makinede sunucu acik mi, kablo / Tenda bagli mi?).")
+        raise LookupError(T("Agda hicbir PtP sunucu sinyali alinamadi "
+                          "(karsi makinede sunucu acik mi, kablo / Tenda bagli mi?)."))
     for peer in peers:
-        say("  Sinyal: %s (id %s) - %d yol" % (peer.get("host"), peer["id"], len(peer["paths"])))
+        say(T("  Sinyal: %s (id %s) - %d yol") % (peer.get("host"), peer["id"], len(peer["paths"])))
     return verify_peers(peers, port, want_id, tried, say=say)
 
 
@@ -1282,8 +1614,8 @@ def link_hint():
     if not wired:
         return None
     if not any(wired.values()):
-        return ("Kablolu bagdastirici bagli degil (%s: kablo yok). Kablo / PoE adaptoru / Tenda "
-                "bagliligini kontrol edin." % ", ".join(wired))
+        return (T("Kablolu bagdastirici bagli degil (%s: kablo yok). Kablo / PoE adaptoru / Tenda "
+                "bagliligini kontrol edin.") % ", ".join(wired))
     return None
 
 
@@ -1310,7 +1642,7 @@ def find_server_forever(port=DEFAULT_PORT, preferred=None, want_id=None, should_
             if on_attempt:
                 on_attempt(attempt, time.monotonic() - t0, hint or str(exc))
             elif attempt % 15 == 0:
-                say("  ...hala araniyor (%d. deneme, %d sn)" % (attempt, time.monotonic() - t0))
+                say(T("  ...hala araniyor (%d. deneme, %d sn)") % (attempt, time.monotonic() - t0))
         end = time.monotonic() + 1.0
         while time.monotonic() < end and not should_stop():
             time.sleep(0.1)
@@ -1361,7 +1693,7 @@ class LiveLink:
         self.watcher = None
 
     def _switch(self, target, path, why):
-        self.say("[%s] %s -> yeni yol: %s" % (now_str(), why, describe_path(path)))
+        self.say(T("[%s] %s -> yeni yol: %s") % (now_str(), why, describe_path(path)))
         w = speed_warning(path)
         if w:
             self.say("  " + w)
@@ -1393,24 +1725,24 @@ class LiveLink:
                 best = self.watcher.best if self.watcher else None
                 if dead >= 3:
                     dead = 0
-                    self.say("[%s] 3 sn yanit yok - baglanti yeniden araniyor..." % now_str())
+                    self.say(T("[%s] 3 sn yanit yok - baglanti yeniden araniyor...") % now_str())
                     if best and best["target"] != self.target:
-                        self._switch(best["target"], best, "Kesif")
+                        self._switch(best["target"], best, T("Kesif"))
                         continue
                     try:
                         t, hello, p = find_server(self.port, want_id=self.server_id, timeout=1.2,
                                                   say=self.say)
                     except LookupError as exc:
-                        self.say("  %s  (aramaya devam ediliyor)" % exc)
+                        self.say(T("  %s  (aramaya devam ediliyor)") % exc)
                         continue
                     if hello.get("id") and hello["id"] != self.server_id:
                         self.server_id = hello["id"]
                         if self.watcher:
                             self.watcher.server_id = self.server_id
                     if t != self.target:
-                        self._switch(t, p, "Sunucu yeniden bulundu")
+                        self._switch(t, p, T("Sunucu yeniden bulundu"))
                 elif best and best["target"] != self.target and path_rank(best) < path_rank(self.path):
-                    self._switch(best["target"], best, "Daha iyi bir yol bulundu")
+                    self._switch(best["target"], best, T("Daha iyi bir yol bulundu"))
         finally:
             self.close()
 
@@ -1435,40 +1767,40 @@ def assess(result):
     lat = result.get("latency")
     if lat:
         if lat["received"] == 0:
-            notes.append("UDP yoklamalarinin hicbiri donmedi: guvenlik duvari UDP %d'yi engelliyor olabilir."
+            notes.append(T("UDP yoklamalarinin hicbiri donmedi: guvenlik duvari UDP %d'yi engelliyor olabilir.")
                          % result["port"])
         else:
             if lat["loss_pct"] > 1:
-                notes.append("Paket kaybi yuksek (%%%.1f). Hizalama, parazit veya sinyal doygunlugu (TX power) kontrol edin."
+                notes.append(T("Paket kaybi yuksek (%%%.1f). Hizalama, parazit veya sinyal doygunlugu (TX power) kontrol edin.")
                              % lat["loss_pct"])
             elif lat["loss_pct"] > 0:
-                notes.append("Az miktarda paket kaybi var (%%%.1f). Canli modda izleyin." % lat["loss_pct"])
+                notes.append(T("Az miktarda paket kaybi var (%%%.1f). Canli modda izleyin.") % lat["loss_pct"])
             if lat["rtt_avg_ms"] is not None and lat["rtt_avg_ms"] > 5:
-                notes.append("Ortalama RTT 150 m PtP icin yuksek (%.1f ms; tipik 1-3 ms)." % lat["rtt_avg_ms"])
+                notes.append(T("Ortalama RTT 150 m PtP icin yuksek (%.1f ms; tipik 1-3 ms).") % lat["rtt_avg_ms"])
             if lat["jitter_ms"] is not None and lat["jitter_ms"] > 2:
-                notes.append("Jitter yuksek (%.1f ms). Kanal paraziti / yeniden iletim olasi." % lat["jitter_ms"])
+                notes.append(T("Jitter yuksek (%.1f ms). Kanal paraziti / yeniden iletim olasi.") % lat["jitter_ms"])
     for key in ("upload", "download"):
         t = result.get(key)
         if not t:
             continue
         if 85 <= t["mbps"] <= 97:
-            notes.append("%s ~%.0f Mbps: bir Ethernet ucu 100 Mbps'te kilitli olabilir (kablo/port/PoE adaptoru)."
+            notes.append(T("%s ~%.0f Mbps: bir Ethernet ucu 100 Mbps'te kilitli olabilir (kablo/port/PoE adaptoru).")
                          % (key.capitalize(), t["mbps"]))
         elif t["mbps"] < 300:
-            notes.append("%s %.0f Mbps: 11ac PtP icin dusuk. Sinyal (dBm), kanal genisligi (80 MHz) ve parazit kontrol edin."
+            notes.append(T("%s %.0f Mbps: 11ac PtP icin dusuk. Sinyal (dBm), kanal genisligi (80 MHz) ve parazit kontrol edin.")
                          % (key.capitalize(), t["mbps"]))
         if t["interval_min_mbps"] and t["interval_max_mbps"] and \
                 t["interval_min_mbps"] < 0.5 * t["interval_max_mbps"]:
-            notes.append("%s saniyelik hizlar cok dalgalaniyor (%.0f - %.0f Mbps)."
+            notes.append(T("%s saniyelik hizlar cok dalgalaniyor (%.0f - %.0f Mbps).")
                          % (key.capitalize(), t["interval_min_mbps"], t["interval_max_mbps"]))
     up, down = result.get("upload"), result.get("download")
     if up and down and min(up["mbps"], down["mbps"]) < 0.6 * max(up["mbps"], down["mbps"]):
-        notes.append("Upload/Download arasinda belirgin asimetri var: bir uctaki sinyal/TX power veya hizalama farkli olabilir.")
+        notes.append(T("Upload/Download arasinda belirgin asimetri var: bir uctaki sinyal/TX power veya hizalama farkli olabilir."))
     warn = speed_warning(result.get("path"))
     if warn:
         notes.insert(0, warn)
     if not notes:
-        notes.append("Belirgin bir sorun tespit edilmedi.")
+        notes.append(T("Belirgin bir sorun tespit edilmedi."))
     return notes
 
 
@@ -1476,26 +1808,26 @@ def print_summary(result):
     W = 64
     log("")
     log("=" * W)
-    log(" OZET RAPOR  -  %s" % result["timestamp"])
+    log(T(" OZET RAPOR  -  %s") % result["timestamp"])
     log("=" * W)
-    log(" Hedef          : %s:%d  (%s)" % (result["target"], result["port"],
+    log(T(" Hedef          : %s:%d  (%s)") % (result["target"], result["port"],
                                          result.get("server_host") or "?"))
     if result.get("path"):
-        log(" Yol            : %s" % describe_path(result["path"]))
+        log(T(" Yol            : %s") % describe_path(result["path"]))
     elif result.get("local_ip"):
-        log(" Kaynak arayuz  : %s" % result["local_ip"])
+        log(T(" Kaynak arayuz  : %s") % result["local_ip"])
     sp = result.get("system_ping")
     if sp and sp.get("available"):
-        log(" Sistem ping    : %d/%d yanit" % (sp["received"], sp["sent"]))
+        log(T(" Sistem ping    : %d/%d yanit") % (sp["received"], sp["sent"]))
     lat = result.get("latency")
     if lat:
         log("-" * W)
-        log(" GECIKME (UDP, %d yoklama)" % lat["sent"])
-        log("   RTT min/ort/max : %s / %s / %s ms" % (_f(lat["rtt_min_ms"]), _f(lat["rtt_avg_ms"]),
+        log(T(" GECIKME (UDP, %d yoklama)") % lat["sent"])
+        log(T("   RTT min/ort/max : %s / %s / %s ms") % (_f(lat["rtt_min_ms"]), _f(lat["rtt_avg_ms"]),
                                                    _f(lat["rtt_max_ms"])))
-        log("   Jitter          : %s ms   (std sapma %s ms)" % (_f(lat["jitter_ms"]),
+        log(T("   Jitter          : %s ms   (std sapma %s ms)") % (_f(lat["jitter_ms"]),
                                                             _f(lat["rtt_stdev_ms"])))
-        log("   Paket kaybi     : %%%.2f  (%d/%d yanit)" % (lat["loss_pct"], lat["received"], lat["sent"]))
+        log(T("   Paket kaybi     : %%%.2f  (%d/%d yanit)") % (lat["loss_pct"], lat["received"], lat["sent"]))
     for key, label in (("upload", "UPLOAD   (Client -> Server)"),
                        ("download", "DOWNLOAD (Server -> Client)")):
         t = result.get(key)
@@ -1503,14 +1835,14 @@ def print_summary(result):
             continue
         log("-" * W)
         log(" %s" % label)
-        log("   Ortalama hiz    : %.1f Mbps   (%d paralel akis)" % (t["mbps"], t["streams"]))
-        log("   Aktarilan veri  : %s  /  %.1f s" % (fmt_bytes(t["bytes"]), t["duration_s"]))
-        log("   Saniyelik min/max: %s / %s Mbps" % (_f(t["interval_min_mbps"], nd=1),
+        log(T("   Ortalama hiz    : %.1f Mbps   (%d paralel akis)") % (t["mbps"], t["streams"]))
+        log(T("   Aktarilan veri  : %s  /  %.1f s") % (fmt_bytes(t["bytes"]), t["duration_s"]))
+        log(T("   Saniyelik min/max: %s / %s Mbps") % (_f(t["interval_min_mbps"], nd=1),
                                                    _f(t["interval_max_mbps"], nd=1)))
         if t["errors"]:
-            log("   Hatalar         : %s" % "; ".join(t["errors"][:3]))
+            log(T("   Hatalar         : %s") % "; ".join(t["errors"][:3]))
     log("-" * W)
-    log(" DEGERLENDIRME")
+    log(T(" DEGERLENDIRME"))
     for n in result["assessment"]:
         log("   * %s" % n)
     log("=" * W)
@@ -1520,9 +1852,9 @@ def save_json(path, data):
     try:
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False, indent=2)
-        log(" Sonuclar kaydedildi: %s" % os.path.abspath(path))
+        log(T(" Sonuclar kaydedildi: %s") % os.path.abspath(path))
     except OSError as exc:
-        log(" HATA: JSON kaydedilemedi: %s" % exc)
+        log(T(" HATA: JSON kaydedilemedi: %s") % exc)
 
 
 # --------------------------------------------------------------------------- #
@@ -1531,13 +1863,13 @@ def save_json(path, data):
 def run_client(args):
     tests = [t.strip().lower() for t in args.tests.split(",") if t.strip()]
     log("=" * 64)
-    log(" Local PtP Link Tester v%s  -  CLIENT (tam test)" % VERSION)
+    log(T(" Local PtP Link Tester v%s  -  CLIENT (tam test)") % VERSION)
     log("=" * 64)
 
     # 1) Sunucuyu bul + dogrula
-    log("[1/4] Sunucu araniyor / dogrulaniyor%s"
-        % ((" (once %s)" % args.target) if args.target else " (otomatik kesif)"))
-    log("  Bulunana kadar durmadan aranir. Vazgecmek icin CTRL + C")
+    log(T("[1/4] Sunucu araniyor / dogrulaniyor%s")
+        % ((T(" (once %s)") % args.target) if args.target else T(" (otomatik kesif)")))
+    log(T("  Bulunana kadar durmadan aranir. Vazgecmek icin CTRL + C"))
     target, hello, path = find_server_forever(args.port, preferred=args.target, say=log)
     result = {
         "tool": "ptp_link_test", "version": VERSION, "mode": "client",
@@ -1551,9 +1883,9 @@ def run_client(args):
                      "count": args.count, "interval_s": args.interval,
                      "timeout_s": args.timeout, "tests": tests},
     }
-    log("  Sunucu      : %s (v%s, id %s), TCP baglanti %.2f ms"
+    log(T("  Sunucu      : %s (v%s, id %s), TCP baglanti %.2f ms")
         % (hello.get("host"), hello.get("version"), hello.get("id"), hello.get("tcp_connect_ms", 0)))
-    log("  Yol         : %s" % describe_path(path))
+    log(T("  Yol         : %s") % describe_path(path))
     warn = speed_warning(path)
     if warn:
         log("  " + warn)
@@ -1561,43 +1893,43 @@ def run_client(args):
         sp = system_ping(target)
         result["system_ping"] = sp
         if sp.get("available"):
-            log("  Sistem ping : %d/%d yanit%s" % (
+            log(T("  Sistem ping : %d/%d yanit%s") % (
                 sp["received"], sp["sent"],
                 ("  (%s ms)" % ", ".join("%g" % x for x in sp["times_ms"])) if sp["times_ms"] else ""))
             if sp["received"] == 0:
-                log("  Not: ICMP (ping) karsi tarafta engelli olabilir; TCP/UDP testleri bundan bagimsizdir.")
+                log(T("  Not: ICMP (ping) karsi tarafta engelli olabilir; TCP/UDP testleri bundan bagimsizdir."))
         else:
-            log("  Sistem ping calistirilamadi: %s" % sp.get("error"))
+            log(T("  Sistem ping calistirilamadi: %s") % sp.get("error"))
 
     try:
         if "latency" in tests:
-            log("[2/4] Gecikme / jitter / kayip testi (%d yoklama, %.0f ms aralik)"
+            log(T("[2/4] Gecikme / jitter / kayip testi (%d yoklama, %.0f ms aralik)")
                 % (args.count, args.interval * 1000))
             result["latency"] = run_latency(target, args.port, args.count,
                                             args.interval, args.timeout)
         else:
-            log("[2/4] Gecikme testi atlandi")
+            log(T("[2/4] Gecikme testi atlandi"))
 
         if "upload" in tests:
-            log("[3/4] Upload testi (%d s + %d s isinma, %d akis)"
+            log(T("[3/4] Upload testi (%d s + %d s isinma, %d akis)")
                 % (args.duration, args.omit, args.streams))
             result["upload"] = run_throughput(target, args.port, "upload", args.duration,
                                               args.omit, args.streams, args.connect_timeout)
             time.sleep(0.5)
         else:
-            log("[3/4] Upload testi atlandi")
+            log(T("[3/4] Upload testi atlandi"))
 
         if "download" in tests:
-            log("[4/4] Download testi (%d s + %d s isinma, %d akis)"
+            log(T("[4/4] Download testi (%d s + %d s isinma, %d akis)")
                 % (args.duration, args.omit, args.streams))
             result["download"] = run_throughput(target, args.port, "download", args.duration,
                                                 args.omit, args.streams, args.connect_timeout)
         else:
-            log("[4/4] Download testi atlandi")
+            log(T("[4/4] Download testi atlandi"))
     except KeyboardInterrupt:
-        log("\nTest kullanici tarafindan durduruldu; o ana kadarki sonuclar raporlaniyor.")
+        log(T("\nTest kullanici tarafindan durduruldu; o ana kadarki sonuclar raporlaniyor."))
     except OSError as exc:
-        log("\nHATA: test sirasinda baglanti sorunu: %s" % exc)
+        log(T("\nHATA: test sirasinda baglanti sorunu: %s") % exc)
         result["error"] = str(exc)
 
     result["assessment"] = assess(result)
@@ -1631,23 +1963,23 @@ def run_live(args, target=None, path=None, server_id=None):
     spacing = 1.0 / probes
     timeout = min(args.timeout, spacing * 0.95) if probes > 1 else args.timeout
     if target is None:
-        log("Sunucu araniyor%s..." % ((" (once %s)" % args.target) if args.target else ""))
-        log("  Bulunana kadar durmadan aranir. Vazgecmek icin CTRL + C")
+        log(T("Sunucu araniyor%s...") % ((T(" (once %s)") % args.target) if args.target else ""))
+        log(T("  Bulunana kadar durmadan aranir. Vazgecmek icin CTRL + C"))
         target, hello, path = find_server_forever(args.port, preferred=args.target, say=log)
         server_id = hello.get("id")
     link = LiveLink(args.port, target, path, server_id, probes, timeout, say=log)
     all_samples = []
     seconds = []
     log("=" * 78)
-    log(" CANLI IZLEME  -  hedef %s:%d   (%d yoklama/sn, zaman asimi %.0f ms)"
+    log(T(" CANLI IZLEME  -  hedef %s:%d   (%d yoklama/sn, zaman asimi %.0f ms)")
         % (target, args.port, probes, timeout * 1000))
-    log(" Yol: %s" % describe_path(path))
+    log(T(" Yol: %s") % describe_path(path))
     warn = speed_warning(path)
     if warn:
         log(" " + warn)
-    log(" Baglanti koparsa / daha iyi yol cikarsa otomatik yeniden aranir. Cikis: CTRL + C")
+    log(T(" Baglanti koparsa / daha iyi yol cikarsa otomatik yeniden aranir. Cikis: CTRL + C"))
     log("=" * 78)
-    log(" Saat      RTT ort  (min / max)      Jitter   Kayip   Top.kayip  Durum")
+    log(T(" Saat      RTT ort  (min / max)      Jitter   Kayip   Top.kayip  Durum"))
     try:
         for window in link.windows():
             all_samples.extend(window)
@@ -1658,9 +1990,9 @@ def run_live(args, target=None, path=None, server_id=None):
             if st["received"]:
                 log(" %s  %6.2f ms (%5.2f / %6.2f)  %6.2f ms  %5.1f%%  %6.2f%%    %s"
                     % (now_str(), st["rtt_avg_ms"], st["rtt_min_ms"], st["rtt_max_ms"],
-                       st["jitter_ms"], st["loss_pct"], cum["loss_pct"], _quality(st)))
+                       st["jitter_ms"], st["loss_pct"], cum["loss_pct"], T(_quality(st))))
             else:
-                log(" %s       -- ms (  --  /   --  )      -- ms  %5.1f%%  %6.2f%%    YANIT YOK"
+                log(T(" %s       -- ms (  --  /   --  )      -- ms  %5.1f%%  %6.2f%%    YANIT YOK")
                     % (now_str(), st["loss_pct"], cum["loss_pct"]))
     except KeyboardInterrupt:
         pass
@@ -1668,7 +2000,7 @@ def run_live(args, target=None, path=None, server_id=None):
         link.close()
     cum = latency_stats(all_samples)
     log("-" * 78)
-    log(" Canli izleme ozeti: %d sn, %d yoklama, kayip %%%.2f, RTT ort %s ms, jitter %s ms"
+    log(T(" Canli izleme ozeti: %d sn, %d yoklama, kayip %%%.2f, RTT ort %s ms, jitter %s ms")
         % (len(seconds), cum["sent"], cum["loss_pct"], _f(cum["rtt_avg_ms"]), _f(cum["jitter_ms"])))
     if args.save_json:
         path = args.save_json
@@ -1685,24 +2017,24 @@ def run_live(args, target=None, path=None, server_id=None):
 
 
 def run_discover(args):
-    log("Kesif sinyali gonderiliyor (tum bagdastiricilar, IPv4 yayin + IPv6 coklu yayin)...")
+    log(T("Kesif sinyali gonderiliyor (tum bagdastiricilar, IPv4 yayin + IPv6 coklu yayin)..."))
     peers = discover(args.port, 2.0)
     if not peers:
-        log("Hicbir sunucu bulunamadi.")
-        print_unreachable_help("(otomatik)", args.port)
+        log(T("Hicbir sunucu bulunamadi."))
+        print_unreachable_help(T("(otomatik)"), args.port)
         return 1
     for peer in peers:
-        log("Sunucu %s  (id %s, v%s)" % (peer.get("host"), peer["id"], peer.get("version")))
+        log(T("Sunucu %s  (id %s, v%s)") % (peer.get("host"), peer["id"], peer.get("version")))
         for p in peer["paths"]:
-            log("   %-7s %s" % (p["via"], describe_path(p)))
+            log("   %-11s %s" % (T(p["via"]), describe_path(p)))
     try:
         target, hello, path = verify_peers(peers, args.port)
-        log("Dogrulanan en iyi yol: %s" % describe_path(path))
+        log(T("Dogrulanan en iyi yol: %s") % describe_path(path))
         warn = speed_warning(path)
         if warn:
             log(warn)
     except LookupError as exc:
-        log("HATA: %s" % exc)
+        log(T("HATA: %s") % exc)
         return 1
     return 0
 
@@ -1712,26 +2044,28 @@ def run_discover(args):
 # --------------------------------------------------------------------------- #
 def build_parser():
     p = argparse.ArgumentParser(
-        description="Local PtP Link Tester - internetsiz yerel ag hiz/gecikme testi (Tenda O9 PtP).",
+        description=T("Local PtP Link Tester - internetsiz yerel ag hiz/gecikme testi (Tenda O9 PtP)."),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     p.add_argument("--mode", required=True, choices=["server", "client", "live", "discover"],
-                   help="server: dinle | client: tam test | live: canli izleme | discover: sunuculari listele")
-    p.add_argument("--target", help="Sunucu IP'si (istege bagli; verilmezse / ulasilamazsa otomatik bulunur)")
-    p.add_argument("--port", type=int, default=DEFAULT_PORT, help="TCP+UDP port")
-    p.add_argument("--bind", default="0.0.0.0", help="Sunucu dinleme adresi")
-    p.add_argument("--duration", type=int, default=10, help="Her hiz testinin olcum suresi (sn)")
-    p.add_argument("--omit", type=int, default=1, help="Hiz testinde sayilmayan isinma suresi (sn)")
-    p.add_argument("--streams", type=int, default=4, help="Paralel TCP akis sayisi")
-    p.add_argument("--count", type=int, default=50, help="Gecikme testi yoklama sayisi")
-    p.add_argument("--interval", type=float, default=0.1, help="Yoklamalar arasi sure (sn)")
-    p.add_argument("--timeout", type=float, default=1.0, help="Yoklama zaman asimi (sn)")
-    p.add_argument("--connect-timeout", type=float, default=5.0, help="TCP baglanti zaman asimi (sn)")
+                   help=T("server: dinle | client: tam test | live: canli izleme | discover: sunuculari listele"))
+    p.add_argument("--target", help=T("Sunucu IP'si (istege bagli; verilmezse / ulasilamazsa otomatik bulunur)"))
+    p.add_argument("--port", type=int, default=DEFAULT_PORT, help=T("TCP+UDP port"))
+    p.add_argument("--bind", default="0.0.0.0", help=T("Sunucu dinleme adresi"))
+    p.add_argument("--duration", type=int, default=10, help=T("Her hiz testinin olcum suresi (sn)"))
+    p.add_argument("--omit", type=int, default=1, help=T("Hiz testinde sayilmayan isinma suresi (sn)"))
+    p.add_argument("--streams", type=int, default=4, help=T("Paralel TCP akis sayisi"))
+    p.add_argument("--count", type=int, default=50, help=T("Gecikme testi yoklama sayisi"))
+    p.add_argument("--interval", type=float, default=0.1, help=T("Yoklamalar arasi sure (sn)"))
+    p.add_argument("--timeout", type=float, default=1.0, help=T("Yoklama zaman asimi (sn)"))
+    p.add_argument("--connect-timeout", type=float, default=5.0, help=T("TCP baglanti zaman asimi (sn)"))
     p.add_argument("--tests", default="latency,upload,download",
-                   help="Calistirilacak testler (virgulle): latency,upload,download")
-    p.add_argument("--no-ping", action="store_true", help="Sistem ping kontrolunu atla")
-    p.add_argument("--live-probes", type=int, default=5, help="Canli modda saniyedeki yoklama sayisi")
-    p.add_argument("--live-after", action="store_true", help="Client testinden sonra canli izlemeye gec")
-    p.add_argument("--save-json", metavar="DOSYA", help="Sonuclari JSON dosyasina kaydet")
+                   help=T("Calistirilacak testler (virgulle): latency,upload,download"))
+    p.add_argument("--no-ping", action="store_true", help=T("Sistem ping kontrolunu atla"))
+    p.add_argument("--live-probes", type=int, default=5, help=T("Canli modda saniyedeki yoklama sayisi"))
+    p.add_argument("--live-after", action="store_true", help=T("Client testinden sonra canli izlemeye gec"))
+    p.add_argument("--save-json", metavar=T("DOSYA"), help=T("Sonuclari JSON dosyasina kaydet"))
+    p.add_argument("--lang", choices=["auto", "tr", "en"], default="auto",
+                   help=T("Dil: auto = Windows dili Turkce ise Turkce, degilse Ingilizce"))
     p.add_argument("--version", action="version", version="%(prog)s " + VERSION)
     return p
 
@@ -1740,13 +2074,16 @@ def main(argv=None):
     setup_console()
     if hasattr(signal, "SIGBREAK"):  # Windows: CTRL+BREAK da CTRL+C gibi temiz kapansin
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
+    pre = argparse.ArgumentParser(add_help=False, allow_abbrev=False)  # --help de secilen dilde ciksin
+    pre.add_argument("--lang", choices=["auto", "tr", "en"], default="auto")
+    set_lang(pre.parse_known_args(argv)[0].lang)
     args = build_parser().parse_args(argv)
     if args.target and not is_valid_target(args.target):
-        log("HATA: --target gecerli bir IP adresi olmali (or. 192.168.2.10 veya fe80::1%12).")
+        log(T("HATA: --target gecerli bir IP adresi olmali (or. 192.168.2.10 veya fe80::1%12)."))
         return 2
     if not 1 <= args.streams <= MAX_STREAMS or not 1 <= args.duration < MAX_STREAM_SECONDS \
             or args.count < 1 or args.interval <= 0:
-        log("HATA: --streams 1-%d, --duration 1-%d, --count >= 1 ve --interval > 0 olmali."
+        log(T("HATA: --streams 1-%d, --duration 1-%d, --count >= 1 ve --interval > 0 olmali.")
             % (MAX_STREAMS, MAX_STREAM_SECONDS - 1))
         return 2
     try:
@@ -1758,7 +2095,7 @@ def main(argv=None):
             return run_discover(args)
         return run_live(args)
     except KeyboardInterrupt:
-        log("\nDurduruldu.")
+        log(T("\nDurduruldu."))
         return 130
 
 

@@ -1,6 +1,8 @@
 # PtP Link Tester
 
-> **English:** Offline speed / latency / jitter / packet-loss tester for a local point-to-point link (e.g. a wireless bridge) between two Windows PCs. Python standard library only, no internet needed, finds the other PC automatically. The interface and docs are in Turkish. MIT licensed.
+**Türkçe** | [English](README.en.md)
+
+> **English:** Offline speed / latency / jitter / packet-loss tester for a local point-to-point link between two Windows PCs. Python standard library only, finds the other PC automatically. The program and docs are available in Turkish and English: **[read the English guide](README.en.md)**.
 
 İnternet olmadan, iki yerel bilgisayar arasındaki noktadan noktaya (PtP) bağlantının gerçek performansını ölçer. Tenda O9 5 GHz köprü için yazıldı ve onunla denendi; aynı yerel ağdaki her kablolu / kablosuz bağlantıda kullanılabilir:
 **Upload / Download (Mbps)**, **RTT min/ort/max (ms)**, **Jitter (ms)**, **Paket kaybı (%)**.
@@ -8,8 +10,9 @@
 - `ptp_link_test.py`: ölçüm motoru ve komut satırı aracı
 - `ptp_gui.pyw`: basit masaüstü arayüzü (çift tıkla aç)
 - **Sıfır harici paket**: yalnızca Python standart kütüphanesi kullanılır (Python 3.8+, Windows öncelikli). `requirements.txt` gerekmez.
+- **Türkçe ve İngilizce**: dil Windows'a göre kendiliğinden seçilir, programdan değiştirilebilir (bkz. 1.2).
 - DNS, Speedtest sunucusu veya internet kullanmaz. Yalnızca yerel IP'ler üzerinden çalışır.
-- **İki bilgisayarda da aynı sürümü kullanın.** v1.2 sunucusuna v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
+- **İki bilgisayarda da aynı sürümü kullanın.** v1.2 ve sonrası bir sunucuya v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
 - İkinci bilgisayar için kısa talimat: [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
 
 > **Güvenlik:** Sunucu modunda kimlik doğrulama ve şifreleme yoktur; porta ulaşabilen herkes test başlatabilir. Yalnızca güvendiğiniz yerel ağda çalıştırın, portu internete açmayın ve iş bitince kapatın.
@@ -53,6 +56,12 @@ IP adresi girmeniz gerekmez. Sunucu açıkken istemci şunları yapar:
 - Canlı izlemede 3 saniye yanıt gelmezse bağlantı yeniden aranır. Arka planda her 5 saniyede bir keşif yapılır; daha iyi bir yol çıkarsa (ör. Wi-Fi yerine kablolu) ona geçilir.
 
 **Uyarılar:** Seçilen yol Wi-Fi, sanal bağdaştırıcı ya da 1 Gbps altı Ethernet ise (ör. 100 Mbps'te takılı kablo) rapora ve arayüzdeki "Bağlantı yolu" satırına uyarı düşer.
+
+## 1.2 Dil
+
+- **Otomatik:** Windows Türkçe ise Türkçe, değilse İngilizce açılır.
+- **Arayüz:** Sağ üstteki listeden *Otomatik / Auto*, *Türkçe* ya da *English* seçin. Seçim hatırlanır. Test ya da sunucu çalışırken değiştirilemez.
+- **Komut satırı:** `--lang tr`, `--lang en` ya da `--lang auto`.
 
 ## 2. Hazırlık (bir kez yapılır)
 
@@ -186,6 +195,7 @@ python ptp_link_test.py --mode client --target 192.168.2.10 --live-after
 
 | Seçenek | Varsayılan | Açıklama |
 |---|---|---|
+| `--lang` | `auto` | `tr`, `en` ya da `auto` (Windows dili) |
 | `--port` | 52010 | TCP+UDP port (iki tarafta aynı olmalı) |
 | `--duration` | 10 | Her hız testinin ölçüm süresi (sn, en fazla 599) |
 | `--omit` | 1 | Sayılmayan ısınma süresi (sn) |
@@ -243,7 +253,7 @@ python ptp_link_test.py --mode client --target 192.168.2.10 --duration 60 --stre
 - [ ] Sunucu "port açılamadı" (WinError 10013) diyorsa Windows portu Hyper-V / WSL / Docker için ayırmış olabilir. `netsh int ipv4 show excludedportrange protocol=udp` ile bakın ve **iki makinede de aynı** başka portu seçin.
 - [ ] Sunucu çalışıyor mu, IP doğru mu, iki makine aynı alt ağda mı?
 - [ ] Sunucu makinede güvenlik duvarı izni **Ortak (Public)** profil için de verildi mi? (Bkz. 2.3)
-- [ ] Gecikme testinde %100 kayıp var ama hız testi çalışıyorsa UDP 52010 engellenmiştir. UDP kuralını ekleyin.
+- [ ] Gecikme testinde %100 kayıp var ama hız testi çalışıyorsa UDP 52010 engellenmiştir ya da iki bilgisayarda farklı sürümler vardır. UDP kuralını ekleyin, sürümleri eşitleyin.
 - [ ] Sistem ping'i 0 yanıt veriyor ama TCP `hello` başarılıysa ICMP engellenmiştir. Bu durum test için sorun değildir.
 
 ---

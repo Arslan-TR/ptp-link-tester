@@ -1,5 +1,7 @@
 # İkinci bilgisayar (test eden taraf) için talimat
 
+**Türkçe** | [English](SECOND_PC.md)
+
 Bu klasör, Tenda O9 PtP bağlantısının diğer ucundaki bilgisayara kopyalandı. Bu bilgisayar **testi başlatan taraftır**. Karşı uçtaki bilgisayar **Sunucu** modunda çalışır.
 
 ---
@@ -13,7 +15,7 @@ Bu klasör, Tenda O9 PtP bağlantısının diğer ucundaki bilgisayara kopyaland
   ```
 
   Kurulu değilse internet varken python.org'dan kurun ve kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin. Başka bir paket gerekmez.
-- Klasördeki şu iki dosya aynı klasörde durmalı: `ptp_link_test.py` ve `ptp_gui.pyw`.
+- Klasördeki şu iki dosya aynı klasörde durmalı: `ptp_link_test.py` ve `ptp_gui.pyw`. İki bilgisayarda da aynı sürümü kullanın.
 
 ## 2. Bağlantıyı hazırlayın
 
@@ -26,6 +28,8 @@ Bu klasör, Tenda O9 PtP bağlantısının diğer ucundaki bilgisayara kopyaland
 
 1. **`ptp_gui.pyw`** dosyasına çift tıklayın.
 2. "Bu dosyayı nasıl açmak istiyorsunuz?" sorulursa **Python** seçin ve **Her zaman** deyin.
+
+Dil Windows'a göre seçilir (Türkçe ya da İngilizce). Sağ üstten değiştirebilirsiniz.
 
 ## 4. Güvenlik duvarı izni (bir kez)
 
