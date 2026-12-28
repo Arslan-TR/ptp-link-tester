@@ -17,6 +17,23 @@ Measures the real performance of a point-to-point (PtP) link between two local c
 
 ---
 
+## Download and use (no installation)
+
+**[Download the latest release](https://github.com/Arslan-TR/ptp-link-tester/releases/latest)**, extract the ZIP file to a folder and double-click **`BASLAT-START.bat`**.
+
+| File | Best for |
+|---|---|
+| `PtP-Link-Tester-…-offline-win64.zip` (~13 MB) | **Recommended.** Python is included; no internet or installation needed. 64-bit Windows 10/11 |
+| `PtP-Link-Tester-….zip` (~50 KB) | Computers that already have Python. If it is missing, the script offers to download it |
+
+`BASLAT-START.bat` checks the program files, Python 3.8+ and tkinter, port 52010 and the firewall permission. If there is no suitable Python, it asks you, downloads the official package from python.org (~35 MB), verifies its SHA-256 and extracts it only into the `runtime` folder here. It installs nothing on the system and needs no administrator rights. To remove everything, delete the folder (if you gave the firewall permission in the window, press **Remove Permission** first).
+
+- Check only: `BASLAT-START.bat --check`
+- Command line tool: `BASLAT-START.bat --mode client`
+- Windows may show "Windows protected your PC" because the files are not signed. If you downloaded them from this page, choose **More info → Run anyway**. You can compare the file with `SHA256SUMS.txt` on the release page.
+
+---
+
 ## 1. Overview
 
 ```

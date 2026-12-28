@@ -19,6 +19,23 @@
 
 ---
 
+## İndir ve kullan (kurulum yok)
+
+**[Son sürümü indirin](https://github.com/Arslan-TR/ptp-link-tester/releases/latest)**, ZIP dosyasını bir klasöre çıkarın ve **`BASLAT-START.bat`** dosyasına çift tıklayın.
+
+| Dosya | Kime uygun |
+|---|---|
+| `PtP-Link-Tester-…-offline-win64.zip` (~13 MB) | **Önerilen.** Python içinde gelir; internet ve kurulum gerekmez. 64 bit Windows 10/11 |
+| `PtP-Link-Tester-….zip` (~50 KB) | Python'u olanlar için. Python yoksa betik onu indirmeyi önerir |
+
+`BASLAT-START.bat` program dosyalarını, Python 3.8+ ve tkinter'ı, 52010 portunu ve güvenlik duvarı iznini denetler. Uygun Python yoksa size sorup python.org'daki resmî paketi (~35 MB) indirir, SHA-256 ile doğrular ve yalnızca bu klasördeki `runtime` içine açar. Sisteme kurulum yapmaz, yönetici izni istemez. Kaldırmak için klasörü silin (arayüzden güvenlik duvarı izni verdiyseniz önce **İzni Kaldır**'a basın).
+
+- Yalnızca denetlemek için: `BASLAT-START.bat --check`
+- Komut satırı aracı için: `BASLAT-START.bat --mode client`
+- Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü dosyalar imzalı değildir. Bu sayfadan indirdiyseniz **Ek bilgi → Yine de çalıştır** deyin. İsterseniz dosyayı sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştırın.
+
+---
+
 ## 1. Mimari özet
 
 ```

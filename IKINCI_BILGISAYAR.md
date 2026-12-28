@@ -8,7 +8,8 @@ Bu klasör, Tenda O9 PtP bağlantısının diğer ucundaki bilgisayara kopyaland
 
 ## 1. Gerekenler
 
-- **Python 3.8 veya üstü** kurulu olmalı. Kontrol etmek için PowerShell'de:
+- **En kolayı:** `offline-win64` paketini kullanın. Python içindedir; `BASLAT-START.bat` dosyasına çift tıklamanız yeterli. Buradaki Python adımlarını atlayabilirsiniz.
+- Yalnızca program dosyalarını kopyaladıysanız **Python 3.8 veya üstü** kurulu olmalı. Kontrol etmek için PowerShell'de:
 
   ```powershell
   python --version
@@ -26,7 +27,7 @@ Bu klasör, Tenda O9 PtP bağlantısının diğer ucundaki bilgisayara kopyaland
 
 ## 3. Programı açın
 
-1. **`ptp_gui.pyw`** dosyasına çift tıklayın.
+1. **`BASLAT-START.bat`** dosyasına çift tıklayın (ortamı denetler, eksikse hazırlar). Python kuruluysa **`ptp_gui.pyw`** dosyasını da doğrudan açabilirsiniz.
 2. "Bu dosyayı nasıl açmak istiyorsunuz?" sorulursa **Python** seçin ve **Her zaman** deyin.
 
 Dil Windows'a göre seçilir (Türkçe ya da İngilizce). Sağ üstten değiştirebilirsiniz.

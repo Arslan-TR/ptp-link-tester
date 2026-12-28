@@ -13,3 +13,9 @@ TESHIS_PROMPT.md
 
 *.rar
 *.zip
+
+# setup.ps1 ve paketleme ciktilari
+runtime/
+runtime.tmp/
+python.zip.tmp
+dist/

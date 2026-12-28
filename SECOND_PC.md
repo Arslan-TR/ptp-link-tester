@@ -8,7 +8,8 @@ This folder was copied to the computer at the other end of the PtP link. This co
 
 ## 1. What you need
 
-- **Python 3.8 or newer.** To check, in PowerShell:
+- **Easiest:** use the `offline-win64` package. Python is included; just double-click `BASLAT-START.bat` and skip the Python steps here.
+- If you copied only the program files: **Python 3.8 or newer.** To check, in PowerShell:
 
   ```powershell
   python --version
@@ -26,7 +27,7 @@ This folder was copied to the computer at the other end of the PtP link. This co
 
 ## 3. Open the program
 
-1. Double-click **`ptp_gui.pyw`**.
+1. Double-click **`BASLAT-START.bat`** (it checks the environment and sets up what is missing). If Python is installed you can also open **`ptp_gui.pyw`** directly.
 2. If Windows asks "How do you want to open this file?", choose **Python** and **Always**.
 
 The language follows Windows (Turkish or English). You can change it at the top right.
