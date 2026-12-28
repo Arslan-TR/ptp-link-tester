@@ -27,6 +27,7 @@ import ptp_link_test as ptp  # noqa: E402
 
 SETTINGS_FILE = os.path.join(HERE, "ptp_gui_settings.json")
 Q = queue.Queue()
+FW_REMOTE = "localsubnet,169.254.0.0/16,fe80::/10"
 
 # ---- renkler ----
 BG = "#f4f5f7"
@@ -332,6 +333,7 @@ class App:
         self.btn_find.pack(side="left", padx=(12, 6))
         self.btn_fw = ttk.Button(row2, text="Güvenlik Duvarı İzni", command=self._firewall)
         self.btn_fw.pack(side="left", padx=6)
+        ttk.Button(row2, text="İzni Kaldır", command=lambda: self._firewall(remove=True)).pack(side="left")
         self.path_lbl = tk.Label(self.root, text="Bağlantı yolu: —", bg=BG, fg=MUTED, anchor="w",
                                  font=("Segoe UI", 9))
         self.path_lbl.pack(fill="x", **pad)
@@ -409,8 +411,8 @@ class App:
         except ValueError:
             messagebox.showerror("Hatalı değer", "Port, süre ve akış sayı olmalı.")
             return None
-        if not (1 <= cfg["port"] <= 65535) or cfg["duration"] < 1 or not (1 <= cfg["streams"] <= 32):
-            messagebox.showerror("Hatalı değer", "Port 1-65535, süre ≥ 1, akış 1-32 olmalı.")
+        if not (1 <= cfg["port"] <= 65535) or not (1 <= cfg["duration"] < ptp.MAX_STREAM_SECONDS) or not (1 <= cfg["streams"] <= ptp.MAX_STREAMS):
+            messagebox.showerror("Hatalı değer", "Port 1-65535, süre 1-599, akış 1-32 olmalı.")
             return None
         cfg["auto"] = bool(self.auto.get())
         if self.mode.get() != "server" and not cfg["auto"] and not ptp.is_valid_target(cfg["target"]):
@@ -498,7 +500,7 @@ class App:
             return
         threading.Thread(target=search_worker, args=(port,), daemon=True).start()
 
-    def _firewall(self):
+    def _firewall(self, remove=False):
         if os.name != "nt":
             messagebox.showinfo("Güvenlik duvarı", "Bu buton yalnızca Windows içindir.")
             return
@@ -508,9 +510,10 @@ class App:
             return
         name = "PtP Link Tester"
         cmd = 'netsh advfirewall firewall delete rule name="%s" >nul 2>&1' % name
-        for proto, p in (("TCP", port), ("UDP", port), ("UDP", port + 1)):
+        # Yalnizca yerel ag: ayni alt ag + IP ayarsiz (APIPA) + IPv6 link-local
+        for proto, p in () if remove else (("TCP", port), ("UDP", port), ("UDP", port + 1)):
             cmd += (' & netsh advfirewall firewall add rule name="%s" dir=in action=allow '
-                    'protocol=%s localport=%d profile=any' % (name, proto, p))
+                    'protocol=%s localport=%d profile=any remoteip=%s' % (name, proto, p, FW_REMOTE))
         try:
             import ctypes
             rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/c " + cmd, None, 0)
@@ -520,7 +523,10 @@ class App:
             messagebox.showwarning("Güvenlik duvarı",
                                    "Yönetici izni verilmedi ya da komut çalıştırılamadı.")
             return
-        self._log("Güvenlik duvarı izni eklendi: TCP %d, UDP %d, UDP %d (tüm ağ profilleri)."
+        if remove:
+            self._log("Güvenlik duvarı izni kaldırma komutu çalıştırıldı.")
+            return
+        self._log("Güvenlik duvarı izni eklendi (yalnızca yerel ağ): TCP %d, UDP %d, UDP %d (tüm ağ profilleri)."
                   % (port, port, port + 1))
 
     def _save(self):

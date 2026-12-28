@@ -45,15 +45,20 @@ import threading
 import time
 from datetime import datetime
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DEFAULT_PORT = 52010
 
-MAGIC = b"PTP1"
+MAGIC = b"PTP1"                         # yoklama (istemci -> sunucu)
+R_MAGIC = b"PTPR"                       # yoklama yaniti; sunucu buna asla cevap vermez (yanki dongusu olmaz)
 PROBE_FMT = "!4sId"                     # magic, sira no, gonderim zamani
 PROBE_HDR = struct.calcsize(PROBE_FMT)
 CHUNK = 256 * 1024                      # TCP gonderim/alim blogu
 SOCK_BUF = 4 * 1024 * 1024              # SO_SNDBUF / SO_RCVBUF hedefi
 MAX_STREAM_SECONDS = 600                # sunucu tarafi guvenlik siniri
+PROBE_SIZE = 64                         # yoklama paketi boyu (sunucu baska boya cevap vermez)
+MAX_STREAMS = 32                        # bir testte en fazla paralel akis
+MAX_CONNS = 64                          # sunucuda ayni anda en fazla TCP baglantisi
+MAX_PEERS = 32                          # kesifte dikkate alinan en fazla sunucu
 
 # Kesif (discovery) sinyalleri
 Q_MAGIC = b"PTPQ"                       # istemci -> sunucu : "kim var?" sorusu (nonce ile)
@@ -312,6 +317,28 @@ def send_json_line(sock, obj):
     sock.sendall((json.dumps(obj) + "\n").encode("utf-8"))
 
 
+def clean_text(value, limit=64):
+    """Agdan gelen metin: kisalt, yazdirilamayan karakterleri (ANSI kacis, satir sonu) temizle."""
+    if not isinstance(value, (str, int, float)):
+        return "?"
+    return "".join(c if c.isprintable() else "?" for c in str(value)[:limit]) or "?"
+
+
+def valid_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{8}", value) is not None
+
+
+def clean_peer_info(info, port):
+    """Kesif paketinin semasini dogrula. Gecersizse None."""
+    if not isinstance(info, dict) or not valid_id(info.get("id")):
+        return None
+    if type(info.get("port")) is not int or info["port"] != port:
+        return None
+    return {"id": info["id"], "port": port, "host": clean_text(info.get("host")),
+            "version": clean_text(info.get("version"), 16),
+            "nonce": info.get("nonce"), "mode": info.get("mode")}
+
+
 def fmt_bytes(n):
     if n >= 1024 ** 3:
         return "%.2f GB" % (n / 1024 ** 3)
@@ -332,8 +359,12 @@ class _Handler(socketserver.BaseRequestHandler):
             req = json.loads(line.decode("utf-8"))
         except Exception:
             return
+        if not isinstance(req, dict):
+            return
         cmd = req.get("cmd")
         stream = req.get("stream", 0)
+        if type(stream) is not int or not 0 <= stream < MAX_STREAMS:
+            return
         try:
             if cmd == "hello":
                 ident = getattr(self.server, "ident", None) or {}
@@ -374,7 +405,7 @@ class _Handler(socketserver.BaseRequestHandler):
         sock.settimeout(10)
         t0 = time.perf_counter()
         try:
-            while True:
+            while time.perf_counter() - t0 < MAX_STREAM_SECONDS:
                 n = sock.recv_into(mv)
                 if n == 0:
                     break
@@ -392,6 +423,26 @@ class _TCPServer(socketserver.ThreadingTCPServer):
     request_queue_size = 64
     # Windows'ta SO_REUSEADDR ayni portun ikinci kez acilmasina izin verir; kapali tut.
     allow_reuse_address = os.name != "nt"
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(MAX_CONNS)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):  # sinir doldu: yeni baglantiyi kapat
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 class _TCPServer6(_TCPServer):
@@ -412,7 +463,10 @@ def _answer_query(sock, data, addr, ident, on_query):
         return
     if not isinstance(q, dict):
         return
-    reply = dict(ident, nonce=q.get("nonce"), seen_as=addr[0].split("%")[0], mode="unicast")
+    nonce = q.get("nonce")
+    if not isinstance(nonce, str) or len(nonce) > 32:
+        return
+    reply = dict(ident, nonce=nonce, seen_as=addr[0].split("%")[0], mode="unicast")
     try:
         sock.sendto(A_MAGIC + json.dumps(reply).encode("utf-8"), addr)
     except OSError:
@@ -439,13 +493,13 @@ def _udp_echo_loop(sock, stop, ident=None, on_query=None):
                 break
             continue
         head = data[:4]
-        if head == MAGIC:
-            try:
-                sock.sendto(data, addr)
-            except OSError:
-                pass
-        elif head == Q_MAGIC and ident is not None:
-            _answer_query(sock, data, addr, ident, on_query)
+        try:
+            if head == MAGIC and len(data) == PROBE_SIZE:
+                sock.sendto(R_MAGIC + data[4:], addr)
+            elif head == Q_MAGIC and ident is not None:
+                _answer_query(sock, data, addr, ident, on_query)
+        except Exception:  # bozuk paket / gonderim hatasi sunucuyu durdurmamali
+            pass
 
 
 def _beacon_send(pkt, port):
@@ -537,10 +591,10 @@ class LinkServer:
 
     def _on_query(self, addr, q):
         key = addr[0]
-        if key in self._seen:
+        if key in self._seen or len(self._seen) >= 256:
             return
         self._seen.add(key)
-        log("[%s] Kesif sinyali alindi: %s  (karsi makine: %s)" % (now_str(), key, q.get("host", "?")))
+        log("[%s] Kesif sinyali alindi: %s  (karsi makine: %s)" % (now_str(), key, clean_text(q.get("host"))))
 
     def _beacon_loop(self):
         pkt = B_MAGIC + json.dumps(self.ident).encode("utf-8")
@@ -641,7 +695,7 @@ def run_server(args):
 # Gecikme / jitter / kayip
 # --------------------------------------------------------------------------- #
 class Prober:
-    def __init__(self, target, port, timeout, size=64):
+    def __init__(self, target, port, timeout, size=PROBE_SIZE):
         fam, sa = parse_addr(target, port, socket.SOCK_DGRAM)
         self.sock = socket.socket(fam, socket.SOCK_DGRAM)
         disable_udp_connreset(self.sock)
@@ -675,7 +729,7 @@ class Prober:
                 return None
             if len(data) >= PROBE_HDR:
                 magic, rseq, _ = struct.unpack_from(PROBE_FMT, data)
-                if magic == MAGIC and rseq == seq:
+                if magic in (R_MAGIC, MAGIC) and rseq == seq:  # MAGIC: v1.1 sunuculari
                     return (time.perf_counter() - t0) * 1000.0
             # gec gelen eski yanit -> yoksay, beklemeye devam
 
@@ -890,6 +944,10 @@ def tcp_hello(target, port, timeout):
         send_json_line(s, {"cmd": "hello"})
         line, _ = recv_line(s)
         info = json.loads(line.decode("utf-8"))
+        if not isinstance(info, dict) or not valid_id(info.get("id")):
+            raise ValueError("gecersiz sunucu yaniti")
+        info = {"ok": True, "id": info["id"], "host": clean_text(info.get("host")),
+                "version": clean_text(info.get("version"), 16)}
         info["tcp_connect_ms"] = round(connect_ms, 3)
         return info
     finally:
@@ -1109,7 +1167,8 @@ def discover(port=DEFAULT_PORT, timeout=1.5, sends=3, beacons=True):
                     info = json.loads(data[4:].decode("utf-8"))
                 except Exception:
                     continue
-                if not isinstance(info, dict) or not info.get("id"):
+                info = clean_peer_info(info, port)
+                if info is None or (info["id"] not in peers and len(peers) >= MAX_PEERS):
                     continue
                 if head == A_MAGIC:
                     if info.get("nonce") != nonce:
@@ -1645,8 +1704,10 @@ def main(argv=None):
     if args.target and not is_valid_target(args.target):
         log("HATA: --target gecerli bir IP adresi olmali (or. 192.168.2.10 veya fe80::1%12).")
         return 2
-    if args.streams < 1 or args.duration < 1 or args.count < 1 or args.interval <= 0:
-        log("HATA: --streams, --duration, --count >= 1 ve --interval > 0 olmali.")
+    if not 1 <= args.streams <= MAX_STREAMS or not 1 <= args.duration < MAX_STREAM_SECONDS \
+            or args.count < 1 or args.interval <= 0:
+        log("HATA: --streams 1-%d, --duration 1-%d, --count >= 1 ve --interval > 0 olmali."
+            % (MAX_STREAMS, MAX_STREAM_SECONDS - 1))
         return 2
     try:
         if args.mode == "server":

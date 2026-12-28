@@ -9,6 +9,7 @@
 - `ptp_gui.pyw`: basit masaüstü arayüzü (çift tıkla aç)
 - **Sıfır harici paket**: yalnızca Python standart kütüphanesi kullanılır (Python 3.8+, Windows öncelikli). `requirements.txt` gerekmez.
 - DNS, Speedtest sunucusu veya internet kullanmaz. Yalnızca yerel IP'ler üzerinden çalışır.
+- **İki bilgisayarda da aynı sürümü kullanın.** v1.2 sunucusuna v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
 - İkinci bilgisayar için kısa talimat: [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
 
 > **Güvenlik:** Sunucu modunda kimlik doğrulama ve şifreleme yoktur; porta ulaşabilen herkes test başlatabilir. Yalnızca güvendiğiniz yerel ağda çalıştırın, portu internete açmayın ve iş bitince kapatın.
@@ -70,7 +71,7 @@ Otomatik bulma sayesinde zorunlu değildir; ama sabit IP en hızlı ve en soruns
 Test sırasında **laptop Wi-Fi'ını kapatın** (veya farklı bir alt ağda olduğundan emin olun). Aksi halde trafik PtP yerine Wi-Fi'dan gidebilir. Client çıktısındaki **"Kaynak arayüz"** satırı, trafiğin hangi yerel IP'den çıktığını gösterir. Bu, Ethernet IP'niz olmalı.
 
 ### 2.3 Windows Güvenlik Duvarı (iki makinede de)
-**En kolay yol:** arayüzde **Güvenlik Duvarı İzni** butonuna basın ve yönetici iznini onaylayın. TCP 52010, UDP 52010 ve UDP 52011 (işaret) için tüm ağ profillerinde izin eklenir.
+**En kolay yol:** arayüzde **Güvenlik Duvarı İzni** butonuna basın ve yönetici iznini onaylayın. TCP 52010, UDP 52010 ve UDP 52011 (işaret) için, yalnızca **yerel ağdan** gelen bağlantılara izin eklenir. İşiniz bitince **İzni Kaldır** butonu bu izinleri siler.
 
 Sunucu ilk açıldığında Windows izin penceresi çıkar. **Hem "Özel" hem "Ortak" ağlar** için izin verin.
 İnterneti olmayan ağlar Windows'ta genelde *"Tanımlanamayan ağ" → Ortak (Public)* profiline düşer. Sadece "Özel" seçerseniz bağlantı engellenir.
@@ -78,20 +79,20 @@ Sunucu ilk açıldığında Windows izin penceresi çıkar. **Hem "Özel" hem "O
 Elle kural eklemek için (Yönetici PowerShell):
 
 ```powershell
-netsh advfirewall firewall add rule name="PtP Link Tester TCP" dir=in action=allow protocol=TCP localport=52010
+netsh advfirewall firewall add rule name="PtP Link Tester TCP" dir=in action=allow protocol=TCP localport=52010 remoteip=localsubnet,169.254.0.0/16,fe80::/10
 ```
 
 ```powershell
-netsh advfirewall firewall add rule name="PtP Link Tester UDP" dir=in action=allow protocol=UDP localport=52010
+netsh advfirewall firewall add rule name="PtP Link Tester UDP" dir=in action=allow protocol=UDP localport=52010 remoteip=localsubnet,169.254.0.0/16,fe80::/10
 ```
 
 İstemcinin sunucu işaretini de dinleyebilmesi için (isteğe bağlı):
 
 ```powershell
-netsh advfirewall firewall add rule name="PtP Link Tester Isaret" dir=in action=allow protocol=UDP localport=52011
+netsh advfirewall firewall add rule name="PtP Link Tester Isaret" dir=in action=allow protocol=UDP localport=52011 remoteip=localsubnet,169.254.0.0/16,fe80::/10
 ```
 
-Test bitince kuralları silmek için:
+Elle eklediğiniz kuralları test bitince silmek için:
 
 ```powershell
 netsh advfirewall firewall delete rule name="PtP Link Tester TCP"
@@ -99,6 +100,10 @@ netsh advfirewall firewall delete rule name="PtP Link Tester TCP"
 
 ```powershell
 netsh advfirewall firewall delete rule name="PtP Link Tester UDP"
+```
+
+```powershell
+netsh advfirewall firewall delete rule name="PtP Link Tester Isaret"
 ```
 
 Client tarafında giden bağlantılar için kural gerekmez. Araç standart kullanıcı yetkisiyle çalışır, 1024 üstü port kullanır.
@@ -182,9 +187,9 @@ python ptp_link_test.py --mode client --target 192.168.2.10 --live-after
 | Seçenek | Varsayılan | Açıklama |
 |---|---|---|
 | `--port` | 52010 | TCP+UDP port (iki tarafta aynı olmalı) |
-| `--duration` | 10 | Her hız testinin ölçüm süresi (sn) |
+| `--duration` | 10 | Her hız testinin ölçüm süresi (sn, en fazla 599) |
 | `--omit` | 1 | Sayılmayan ısınma süresi (sn) |
-| `--streams` | 4 | Paralel TCP akışı. Hat kapasitesine ulaşılamıyorsa 8 deneyin, tek akış davranışı için 1 |
+| `--streams` | 4 | Paralel TCP akışı (en fazla 32). Hat kapasitesine ulaşılamıyorsa 8 deneyin, tek akış davranışı için 1 |
 | `--count` / `--interval` | 50 / 0.1 | Gecikme testi yoklama sayısı / aralığı (sn) |
 | `--timeout` | 1.0 | Yoklama zaman aşımı (sn) |
 | `--tests` | `latency,upload,download` | Örn. sadece hız: `--tests upload,download` |
