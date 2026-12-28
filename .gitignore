@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# Kisisel ayarlar ve olcum sonuclari (makine adi, yerel IP icerir)
+ptp_gui_settings.json
+sonuc_*.json
+ptp_client*.json
+ptp_live*.json
+uzun_test.json
+
+# Ev agina ozel teshis notlari
+TESHIS_PROMPT.md
+
+*.rar
+*.zip
