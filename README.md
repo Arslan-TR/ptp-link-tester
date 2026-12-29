@@ -1,157 +1,162 @@
-<p align="center"><img src="assets/banner.png" alt="PtP Link Tester: iki çanak anten arasında kablosuz hat" width="100%"></p>
+<p align="center"><img src="assets/banner.png" alt="PtP Link Tester: a wireless link between two dish antennas" width="100%"></p>
 
-<p align="center"><b>İki bilgisayar arasındaki hattın gerçek hızını, gecikmesini ve kaybını internetsiz ölçer.</b></p>
+<p align="center"><b>Measures the real speed, latency and loss of the link between two computers, without internet.</b></p>
 
-<p align="center"><b>Türkçe</b> · <a href="README.en.md">English</a></p>
+<p align="center">İki bilgisayar arasındaki hattı internetsiz test edin.</p>
+
+<p align="center"><b>English</b> · <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> <a href="README.tr.md"><b>Türkçe README (tam sürüm)</b></a></p>
 
 <p align="center">
-  <a href="https://github.com/Arslan-TR/ptp-link-tester/releases/latest"><img src="https://img.shields.io/github/v/release/Arslan-TR/ptp-link-tester?label=son%20s%C3%BCr%C3%BCm&color=2568f0" alt="Son sürüm"></a>
+  <a href="https://github.com/Arslan-TR/ptp-link-tester/releases/latest"><img src="https://img.shields.io/github/v/release/Arslan-TR/ptp-link-tester?label=latest%20release&color=2568f0" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-16296b" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/Python-3.8%2B-16296b" alt="Python 3.8+">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-16296b" alt="MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16296b" alt="MIT"></a>
 </p>
 
-> **English:** Offline speed / latency / jitter / packet-loss tester for a local point-to-point link between two Windows PCs. **[Read the English guide](README.en.md)**.
+<p align="center"><img src="assets/screenshot-en.png" alt="Program window: speed, latency, jitter and packet loss cards" width="820"><br><sub>The values on the screen are examples.</sub></p>
 
-<p align="center"><img src="assets/screenshot-tr.png" alt="Program penceresi: hız, gecikme, jitter ve paket kaybı kartları" width="820"><br><sub>Ekrandaki değerler örnektir.</sub></p>
+## What does it measure?
 
-## Ne ölçer?
+> <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> **Ne ölçer?** İki bilgisayar arasındaki hattın hızını, gecikmesini, jitter'ını ve paket kaybını.
 
-| Ölçüm | Neyi gösterir |
+| Metric | What it shows |
 |---|---|
-| **Download / Upload** (Mbps) | Hattın iki yönde taşıdığı gerçek hız |
-| **Gecikme / RTT** (ms) | Bir paketin gidip dönme süresi (min / ort / max) |
-| **Jitter** (ms) | Gecikmenin ne kadar oynadığı |
-| **Paket kaybı** (%) | Yolda kaybolan yoklamaların oranı |
+| **Download / Upload** (Mbps) | The real speed the link carries in each direction |
+| **Latency / RTT** (ms) | Round-trip time of a packet (min / avg / max) |
+| **Jitter** (ms) | How much the latency varies |
+| **Packet loss** (%) | Share of probes lost on the way |
 
-- **Karşı bilgisayarı kendisi bulur**, IP girmeniz gerekmez.
-- **Canlı izleme** ile anteni çevirirken hattı saniye saniye görürsünüz.
-- **İnternet, DNS ya da Speedtest sunucusu kullanmaz**; yalnızca yerel ağda çalışır.
-- **Ek paket istemez**: yalnızca Python standart kütüphanesi. Taşınabilir pakette Python da hazır gelir.
-- **Türkçe ve İngilizce**: dil Windows'a göre seçilir, programdan değiştirilebilir.
+- **Finds the other computer by itself**, no IP address needed.
+- **Live monitor** shows the link second by second while you turn the antenna.
+- **Uses no internet, DNS or Speedtest server**; it works only on the local network.
+- **Needs no extra packages**: Python standard library only. The portable package already includes Python.
+- **Turkish and English**: the language follows Windows and can be changed in the program.
 
-<p align="center"><img src="assets/topology-tr.png" alt="Masaüstü PC, Ethernet, köprü 1, 5 GHz kablosuz hat, köprü 2, Ethernet, laptop" width="100%"></p>
+<p align="center"><img src="assets/topology-en.png" alt="Desktop PC, Ethernet, bridge 1, 5 GHz wireless link, bridge 2, Ethernet, laptop" width="100%"></p>
 
-Tenda O9 5 GHz köprü için yazıldı ve onunla denendi; aynı yerel ağdaki her kablolu / kablosuz bağlantıda kullanılabilir.
+It was written for and tried on a Tenda O9 5 GHz bridge, and works on any wired or wireless link inside the same local network.
 
-### PtP mi, PTP mi?
+### PtP or PTP?
 
-İsimler benziyor ama konular ayrı. Bu program **hattın performansını** ölçer, saat eşitlemez.
+The names look alike, but they are different subjects. This program measures **link performance**; it does not sync clocks.
 
-<p align="center"><img src="assets/ptp-tr.png" alt="PtP noktadan noktaya bağlantıdır ve bu program onu ölçer. PTP saat eşitleme protokolüdür ve bu programın konusu değildir." width="100%"></p>
+<p align="center"><img src="assets/ptp-en.png" alt="PtP is a point-to-point link and this program measures it. PTP is a clock sync protocol and is not what this program does." width="100%"></p>
 
-> **Güvenlik:** Sunucu modunda kimlik doğrulama ve şifreleme yoktur; porta ulaşabilen herkes test başlatabilir. Yalnızca güvendiğiniz yerel ağda çalıştırın, portu internete açmayın ve iş bitince kapatın.
+> **Security:** Server mode has no authentication and no encryption; anyone who can reach the port can start a test. Run it only on a local network you trust, do not open the port to the internet, and close it when you are done.
 
-> **İki bilgisayarda da aynı sürümü kullanın.** v1.2 ve sonrası bir sunucuya v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
+> **Use the same version on both computers.** A v1.1 client connected to a v1.2 or newer server shows 100% loss in the latency test.
 
 ---
 
-## İndir ve kullan (kurulum yok)
+## Download and use (no installation)
 
-**[Son sürümü indirin](https://github.com/Arslan-TR/ptp-link-tester/releases/latest)**, ZIP dosyasını bir klasöre çıkarın ve **`BASLAT-START.bat`** dosyasına çift tıklayın.
+> <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> **İndir ve kullan:** ZIP'i bir klasöre çıkarın, `BASLAT-START.bat` dosyasına çift tıklayın. Kurulum gerekmez, program Windows Türkçe ise Türkçe açılır.
 
-| Dosya | Kime uygun |
+**[Download the latest release](https://github.com/Arslan-TR/ptp-link-tester/releases/latest)**, extract the ZIP file to a folder and double-click **`BASLAT-START.bat`**.
+
+| File | Best for |
 |---|---|
-| `PtP-Link-Tester-…-offline-win64.zip` (~14 MB) | **Önerilen.** Python içinde gelir; internet ve kurulum gerekmez. 64 bit Windows 10/11 |
-| `PtP-Link-Tester-….zip` (~1 MB) | Python'u olanlar için. Python yoksa betik onu indirmeyi önerir |
+| `PtP-Link-Tester-…-offline-win64.zip` (~14 MB) | **Recommended.** Python is included; no internet or installation needed. 64-bit Windows 10/11 |
+| `PtP-Link-Tester-….zip` (~1 MB) | Computers that already have Python. If it is missing, the script offers to download it |
 
-`BASLAT-START.bat` program dosyalarını, Python 3.8+ ve tkinter'ı, 52010 portunu ve güvenlik duvarı iznini denetler. Uygun Python yoksa size sorup python.org'daki resmî paketi (~35 MB) indirir, SHA-256 ile doğrular ve yalnızca bu klasördeki `runtime` içine açar. Sisteme kurulum yapmaz, yönetici izni istemez. Kaldırmak için klasörü silin (arayüzden güvenlik duvarı izni verdiyseniz önce **İzni Kaldır**'a basın).
+`BASLAT-START.bat` checks the program files, Python 3.8+ and tkinter, port 52010 and the firewall permission. If there is no suitable Python, it asks you, downloads the official package from python.org (~35 MB), verifies its SHA-256 and extracts it only into the `runtime` folder here. It installs nothing on the system and needs no administrator rights. To remove everything, delete the folder (if you gave the firewall permission in the window, press **Remove Permission** first).
 
-- Yalnızca denetlemek için: `BASLAT-START.bat --check`
-- Komut satırı aracı için: `BASLAT-START.bat --mode client`
-- Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü dosyalar imzalı değildir. Bu sayfadan indirdiyseniz **Ek bilgi → Yine de çalıştır** deyin. İsterseniz dosyayı sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştırın.
+- Check only: `BASLAT-START.bat --check`
+- Command line tool: `BASLAT-START.bat --mode client`
+- Windows may show "Windows protected your PC" because the files are not signed. If you downloaded them from this page, choose **More info → Run anyway**. You can compare the file with `SHA256SUMS.txt` on the release page.
 
-### Üç adımda test
+### Test in three steps
 
-1. Paketi **iki bilgisayarda da** açın, `BASLAT-START.bat` dosyasına çift tıklayın ve bir kez **Güvenlik Duvarı İzni**'ne basın.
-2. Birinde **Sunucu (karşı uç)** seçip **Sunucuyu Başlat**'a basın.
-3. Diğerinde **Hız Testi** seçiliyken **Testi Başlat**'a basın.
+> <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> **Üç adımda test:** iki bilgisayarda da programı açın, birinde **Sunucu**, diğerinde **Hız Testi** seçin.
 
-İkinci bilgisayar için kısa talimat: [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
+1. Extract the package on **both computers**, double-click `BASLAT-START.bat` and press **Allow in Firewall** once.
+2. On one of them choose **Server (other end)** and press **Start Server**.
+3. On the other, with **Speed Test** chosen, press **Start Test**.
 
-### Üstteki sahne ne anlatıyor?
+Short guide for the second computer: [SECOND_PC.md](SECOND_PC.md) · <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
 
-İki çanak arasındaki demet süs değildir, ölçümü gösterir:
+### What does the scene at the top show?
 
-| Görüntü | Anlamı |
+The beam between the two dishes is not decoration, it shows the measurement:
+
+| Picture | Meaning |
 |---|---|
-| Kesik çizgi | Bağlantı yok ya da test başlamadı |
-| Çanaktan yayılan dalgalar | Karşı uç aranıyor ya da sunucu sinyal yayıyor |
-| Akan demet | Hız testi sürüyor; akış yönü veri yönüdür |
-| Dikey çubuklar | Her çubuk bir gecikme yoklaması (canlı izlemede bir saniye); uzun çubuk yüksek gecikme |
-| Kalın kırmızı çubuk | Kayıp yoklama |
+| Dashed line | No connection, or the test has not started |
+| Waves leaving the dish | Searching for the other end, or the server is sending its signal |
+| Flowing beam | A speed test is running; it flows in the direction of the data |
+| Vertical bars | Each bar is one latency probe (one second in the live monitor); a longer bar means higher latency |
+| Thick red bar | Lost probe |
 
-Gecikme ölçülürken sahne bilerek hareketsiz kalır, çizim ölçümü etkilemesin.
+While latency is being measured the scene stays still on purpose, so that drawing does not affect the result.
 
 ---
 
-## 1. Mimari özet
+## 1. Overview
 
-Dosyalar: `ptp_link_test.py` ölçüm motoru ve komut satırı aracı, `ptp_gui.pyw` masaüstü arayüzüdür.
+Files: `ptp_link_test.py` is the measuring engine and command line tool, `ptp_gui.pyw` is the desktop window.
 
-| Bileşen | Protokol | Ne ölçer |
+| Part | Protocol | What it measures |
 |---|---|---|
-| **TCP veri akışı** (port 52010) | Varsayılan 4 paralel TCP bağlantısı, 4 MB soket tamponu, 256 KB bloklar | Upload (client→server) ve Download (server→client) Mbps |
-| **UDP echo** (aynı port 52010) | Sıra numaralı, zaman damgalı 64 baytlık yoklamalar | RTT, jitter, paket kaybı |
-| **Kontrol** | Her TCP bağlantısının ilk satırı JSON başlık (`hello` / `upload` / `download`) | Sunucu sürümü, TCP bağlantı süresi |
+| **TCP data stream** (port 52010) | 4 parallel TCP connections by default, 4 MB socket buffer, 256 KB blocks | Upload (client→server) and download (server→client) in Mbps |
+| **UDP echo** (same port 52010) | Numbered, timestamped 64-byte probes | RTT, jitter, packet loss |
+| **Control** | The first line of each TCP connection is a JSON header (`hello` / `upload` / `download`) | Server version, TCP connect time |
 
-Ölçüm detayları:
-- **Throughput:** İlk 1 saniye (`--omit`) TCP slow-start nedeniyle *ısınma* olarak sayılmaz. Hız, ısınma sonrası penceredeki byte farkından hesaplanır. Saniyelik değerler canlı yazdırılır ve min/max raporlanır. Loopback testinde araç ~95 Gbps ölçtü, yani 450–600+ Mbps'lik bir hatta Python darboğaz oluşturmaz.
-- **Jitter:** Ardışık başarılı RTT'lerin mutlak farklarının ortalaması (RFC 3550 yaklaşımı). Ayrıca standart sapma da raporlanır.
-- **Paket kaybı:** Zaman aşımı içinde (`--timeout`, varsayılan 1 sn) dönmeyen yoklamaların oranı.
-- **Erişilebilirlik:** Sistem `ping` komutu (bilgi amaçlı; ICMP engelliyse test yine devam eder) + TCP `hello` el sıkışması (zorunlu).
+How it measures:
+- **Throughput:** The first second (`--omit`) is *warm-up* because of TCP slow start and is not counted. Speed is the byte difference in the window after warm-up. Per-second values are printed live, with min/max in the report. On loopback the tool measured about 95 Gbps, so Python is not the bottleneck on a 450–600+ Mbps link.
+- **Jitter:** Mean absolute difference between consecutive successful RTTs (RFC 3550 style). Standard deviation is reported too.
+- **Packet loss:** Share of probes that do not return within the timeout (`--timeout`, 1 s by default).
+- **Reachability:** System `ping` (information only; the test goes on if ICMP is blocked) plus a TCP `hello` handshake (required).
+
+### 1.1 Automatic discovery
+
+You do not need to enter an IP address. While the server is running, the client:
+
+1. **Sends a signal:** a `PTPQ` question from *all* network adapters (IPv4 broadcast `255.255.255.255` + subnet broadcast, IPv6 link-local multicast `ff02::7074:7031`). The server also sends a `PTPB` beacon every second (port + 1 = 52011).
+2. **Collects replies:** the server answers with its own random `id`. For each reply the tool records the adapter (name, wired / wireless / virtual, link speed).
+3. **Picks the best path:** wired Ethernet → unknown → Wi-Fi → virtual (WSL/Hyper-V/Tailscale) → this computer; on the same adapter IPv4 first, then IPv6 link-local.
+4. **Verifies it:** sends a TCP `hello` to that address; if the returned `id` differs from the one in the signal, the address is not used.
+
+**Works even with no IP setup:** if the two computers are in different subnets (e.g. one is `192.168.1.x`, the other `169.254.x.x`), IPv6 link-local addresses (`fe80::…%N`) still connect two Windows computers on the same cable or bridge.
+
+**Keeps looking for a connection:**
+- In the speed test, the server identity is verified again before each step (latency, upload, download); if there is no answer, the network is scanned again.
+- In live mode, the connection is searched again after 3 seconds without a reply. A background discovery runs every 5 seconds and switches to a better path if one appears (e.g. wired instead of Wi-Fi).
+
+**Warnings:** if the chosen path is Wi-Fi, a virtual adapter or Ethernet below 1 Gbps (e.g. a cable stuck at 100 Mbps), the report and the "Connection path" line show a warning.
+
+### 1.2 Language
+
+- **Automatic:** Turkish if Windows is in Turkish, otherwise English.
+- **Window:** choose *Otomatik / Auto*, *Türkçe* or *English* at the top right. The choice is remembered. It cannot be changed while a test or the server is running.
+- **Command line:** `--lang tr`, `--lang en` or `--lang auto`.
 
 ---
 
-### 1.1 Otomatik bulma
+## 2. Preparation (once)
 
-IP adresi girmeniz gerekmez. Sunucu açıkken istemci şunları yapar:
+### 2.1 IP addresses
+Not required thanks to automatic discovery, but static IPs are the fastest and most trouble-free way. Without internet/DHCP, give both computers a **static IP in the same subnet**. Example (the Tenda O9 management IP is usually `192.168.2.1`, so the same subnet is used; pick addresses that do not clash with your device):
 
-1. **Sinyal gönderir:** Bilgisayardaki *tüm* ağ bağdaştırıcılarından `PTPQ` sorusu yollar (IPv4 yayın `255.255.255.255` + alt ağ yayını, IPv6 link-local çoklu yayın `ff02::7074:7031`). Sunucu ayrıca her saniye `PTPB` işareti yayar (port + 1 = 52011).
-2. **Yanıtları toplar:** Sunucu kendi rastgele kimliğiyle (`id`) yanıt verir. Her yanıtın hangi bağdaştırıcıdan geldiği (ad, kablolu / kablosuz / sanal, bağlantı hızı) kaydedilir.
-3. **En iyi yolu seçer:** Kablolu Ethernet → bilinmeyen → Wi-Fi → sanal (WSL/Hyper-V/Tailscale) → bu makine sırasıyla; aynı bağdaştırıcıda IPv4 önce, IPv6 link-local sonra.
-4. **Doğrular:** Seçilen adrese TCP `hello` gönderir; dönen `id` sinyaldeki `id` ile eşleşmezse o adres kullanılmaz (yanlış adrese kilitlenmez).
-
-**IP ayarı hiç yapılmamış olsa bile çalışır:** İki makine farklı alt ağda (ör. biri `192.168.1.x`, diğeri `169.254.x.x`) kalsa da IPv6 link-local adresi (`fe80::…%N`) aynı kabloya / Tenda köprüsüne bağlı iki Windows makinesini her zaman birbirine bağlar.
-
-**Hep yeni bağlantı arar:**
-- Hız testinde her adımdan (gecikme, upload, download) önce sunucu kimliği yeniden doğrulanır; cevap yoksa ağ yeniden taranır.
-- Canlı izlemede 3 saniye yanıt gelmezse bağlantı yeniden aranır. Arka planda her 5 saniyede bir keşif yapılır; daha iyi bir yol çıkarsa (ör. Wi-Fi yerine kablolu) ona geçilir.
-
-**Uyarılar:** Seçilen yol Wi-Fi, sanal bağdaştırıcı ya da 1 Gbps altı Ethernet ise (ör. 100 Mbps'te takılı kablo) rapora ve arayüzdeki "Bağlantı yolu" satırına uyarı düşer.
-
-### 1.2 Dil
-
-- **Otomatik:** Windows Türkçe ise Türkçe, değilse İngilizce açılır.
-- **Arayüz:** Sağ üstteki listeden *Otomatik / Auto*, *Türkçe* ya da *English* seçin. Seçim hatırlanır. Test ya da sunucu çalışırken değiştirilemez.
-- **Komut satırı:** `--lang tr`, `--lang en` ya da `--lang auto`.
-
-## 2. Hazırlık (bir kez yapılır)
-
-### 2.1 IP adresleri
-Otomatik bulma sayesinde zorunlu değildir; ama sabit IP en hızlı ve en sorunsuz yoldur. İnternet/DHCP yoksa iki makineye de **aynı alt ağda statik IP** verin. Örnek (Tenda O9'un yönetim IP'si genelde `192.168.2.1` olduğu için aynı alt ağ seçilmiştir; cihazınızınkiyle çakışmayan adresler kullanın):
-
-| Makine | IP | Maske | Ağ geçidi |
+| Computer | IP | Mask | Gateway |
 |---|---|---|---|
-| Masaüstü PC | `192.168.2.10` | `255.255.255.0` | boş |
-| Laptop | `192.168.2.20` | `255.255.255.0` | boş |
+| Desktop PC | `192.168.2.10` | `255.255.255.0` | empty |
+| Laptop | `192.168.2.20` | `255.255.255.0` | empty |
 
-> Ağda DHCP veren bir modem varsa statik IP şart değildir, `ipconfig` ile IP'leri öğrenmeniz yeterli.
-> Sunucu ekranında `169.254.x.x` görüyorsanız adaptöre IP atanmamış demektir.
+> If a router gives out addresses by DHCP, static IPs are not needed.
+> `169.254.x.x` on the server screen means the adapter got no IP address.
 
-### 2.2 Laptop'ta Wi-Fi
-Test sırasında **laptop Wi-Fi'ını kapatın** (veya farklı bir alt ağda olduğundan emin olun). Aksi halde trafik PtP yerine Wi-Fi'dan gidebilir. Client çıktısındaki **"Kaynak arayüz"** satırı, trafiğin hangi yerel IP'den çıktığını gösterir. Bu, Ethernet IP'niz olmalı.
+### 2.2 Wi-Fi on the laptop
+**Turn the laptop's Wi-Fi off** during the test (or make sure it is in another subnet). Otherwise traffic may use Wi-Fi instead of the PtP link. The **"Path"** line in the client output shows which adapter is used; it should be your Ethernet adapter.
 
-### 2.3 Windows Güvenlik Duvarı (iki makinede de)
-**En kolay yol:** arayüzde **Güvenlik Duvarı İzni** butonuna basın ve yönetici iznini onaylayın. TCP 52010, UDP 52010 ve UDP 52011 (işaret) için, yalnızca **yerel ağdan** gelen bağlantılara izin eklenir. İşiniz bitince **İzni Kaldır** butonu bu izinleri siler.
+### 2.3 Windows Firewall (on both computers)
+**Easiest way:** press **Allow in Firewall** in the window and accept the administrator prompt. It allows TCP 52010, UDP 52010 and UDP 52011 (beacon) only from the **local network**. When you are done, **Remove Permission** deletes these rules.
 
-Sunucu ilk açıldığında Windows izin penceresi çıkar. **Hem "Özel" hem "Ortak" ağlar** için izin verin.
-İnterneti olmayan ağlar Windows'ta genelde *"Tanımlanamayan ağ" → Ortak (Public)* profiline düşer. Sadece "Özel" seçerseniz bağlantı engellenir.
+Windows may show a permission window when the server first opens. Allow **both "Private" and "Public" networks**: networks without internet usually get the *Public* profile, so allowing only "Private" blocks the connection.
 
 <details>
-<summary><b>Kuralları elle eklemek ya da silmek</b> (Yönetici PowerShell)</summary>
+<summary><b>Add or delete the rules by hand</b> (PowerShell as administrator)</summary>
 
-Eklemek için:
+To add them:
 
 ```powershell
 netsh advfirewall firewall add rule name="PtP Link Tester TCP" dir=in action=allow protocol=TCP localport=52010 remoteip=localsubnet,169.254.0.0/16,fe80::/10
@@ -161,13 +166,13 @@ netsh advfirewall firewall add rule name="PtP Link Tester TCP" dir=in action=all
 netsh advfirewall firewall add rule name="PtP Link Tester UDP" dir=in action=allow protocol=UDP localport=52010 remoteip=localsubnet,169.254.0.0/16,fe80::/10
 ```
 
-İstemcinin sunucu işaretini de dinleyebilmesi için (isteğe bağlı):
+So that the client can also hear the server beacon (optional):
 
 ```powershell
 netsh advfirewall firewall add rule name="PtP Link Tester Isaret" dir=in action=allow protocol=UDP localport=52011 remoteip=localsubnet,169.254.0.0/16,fe80::/10
 ```
 
-Elle eklediğiniz kuralları test bitince silmek için:
+To delete the rules you added by hand:
 
 ```powershell
 netsh advfirewall firewall delete rule name="PtP Link Tester TCP"
@@ -183,154 +188,160 @@ netsh advfirewall firewall delete rule name="PtP Link Tester Isaret"
 
 </details>
 
-Client tarafında giden bağlantılar için kural gerekmez. Araç standart kullanıcı yetkisiyle çalışır, 1024 üstü port kullanır.
+The client needs no rule for outgoing connections. The tool runs without administrator rights.
 
 ---
 
-## 3A. Arayüzle kullanım (en kolay yol)
+## 3A. Using the window (easiest)
 
-Paketi ZIP'ten çıkardıysanız `BASLAT-START.bat` yeterlidir. Kaynak koddan çalıştırıyorsanız klasörün tamamını **iki makineye de** kopyalayın ve **`ptp_gui.pyw` dosyasına çift tıklayın.** Konsol penceresi açılmaz. Komut satırından açmak isterseniz:
+If you extracted the ZIP package, `BASLAT-START.bat` is enough. To run from source, copy the whole folder to **both computers** and **double-click `ptp_gui.pyw`**. No console window opens. From the command line:
 
 ```powershell
 python ptp_gui.pyw
 ```
 
-0. **İki makinede de** bir kez **Güvenlik Duvarı İzni** butonuna basın.
-1. **Sunucu makine:** "Sunucu (karşı uç)" seçeneğini işaretleyip **Sunucuyu Başlat**'a basın. Sunucu kimlik sinyalini yaymaya başlar; log'da bağlı bağdaştırıcılar ve hızları listelenir.
-2. **Diğer makine:** "Hız Testi" seçili ve **"Sunucuyu otomatik bul"** işaretliyken **Testi Başlat**'a basın. Sunucu bulunur, bulunan adres Hedef IP kutusuna yazılır ve "Bağlantı yolu" satırında hangi bağdaştırıcıdan gidildiği görünür. **Ara** butonu test başlatmadan bulunan tüm sunucuları ve yolları listeler. Kutunun işaretini kaldırırsanız yazdığınız IP önce denenir, ulaşılamazsa yine ağ taranır.
-3. Testler: gecikme, upload ve download testleri sırayla çalışır. Kartlar renklenir (yeşil = iyi, turuncu = sınırda, kırmızı = sorunlu) ve alt satırda değerlendirme görünür. **JSON Kaydet** ile sonucu kaydedebilirsiniz.
-4. **Hizalama / TX Power:** "Canlı İzleme" seçeneğini işaretleyip **İzlemeyi Başlat**'a basın. Her saniye RTT, jitter ve kayıp güncellenir. Durum etiketi MÜKEMMEL / İYİ / ORTA / KÖTÜ olarak gösterilir. Grafikte RTT mavi çizgiyle, kayıp yoklamalar kırmızı çizgiyle görünür; üstteki demet de aynı veriyi gösterir.
+1. Press **Allow in Firewall** once **on both computers**.
+2. **Server computer:** choose "Server (other end)" and press **Start Server**. It starts broadcasting its identity signal and lists the connected adapters and their speeds.
+3. **Other computer:** with "Speed Test" chosen and **"Find the server automatically"** ticked, press **Start Test**. The address found is written to Target IP, and the "Connection path" line shows the adapter used. **Search** lists all servers and paths without starting a test. If you untick the box, the IP you typed is tried first and the network is scanned if it cannot be reached.
+4. Latency, upload and download run one after another. The cards are coloured (green = good, orange = borderline, red = problem) and an assessment appears below them. **Save JSON** saves the result.
+5. **Alignment / TX power:** choose "Live Monitor" and press **Start Monitor**. RTT, jitter and loss update every second with an EXCELLENT / GOOD / FAIR / POOR label. In the graph, RTT is the blue line and lost probes are red lines; the beam at the top shows the same data.
 
-Son girilen IP, port, süre ve akış değerleri `ptp_gui_settings.json` dosyasında saklanır. Arayüz de yalnızca Python standart kütüphanesini (tkinter) kullanır, ek kurulum gerekmez.
+The last values and the language are kept in `ptp_gui_settings.json`. The window uses only the Python standard library (tkinter).
 
-## 3B. Komut satırıyla kullanım
+## 3B. Using the command line
 
 <details>
-<summary><b>Adımları ve seçenekleri göster</b></summary>
+<summary><b>Show the steps and options</b></summary>
 
-`ptp_link_test.py` dosyasını **iki makineye de** kopyalayın ve dosyanın bulunduğu klasörde PowerShell açın.
+Copy `ptp_link_test.py` to **both computers** and open PowerShell in its folder.
 
-### Adım 1: Masaüstü PC (sunucu)
+### Step 1: Desktop PC (server)
 
 ```powershell
 python ptp_link_test.py --mode server
 ```
 
-Ekranda bağlı bağdaştırıcılar ve hızları listelenir, kimlik sinyali yayılmaya başlar. Pencereyi açık bırakın.
+It lists the connected adapters and starts broadcasting its signal. Keep the window open.
 
-### Adım 2: Laptop (tam test + özet rapor)
+### Step 2: Laptop (full test + summary)
 
-IP girmeden (otomatik bulma):
+Without an IP (automatic discovery):
 
 ```powershell
 python ptp_link_test.py --mode client
 ```
 
-Hangi sunucuların ve yolların görüldüğünü sadece listelemek için:
+To only list the servers and paths that are visible:
 
 ```powershell
 python ptp_link_test.py --mode discover
 ```
 
-`--target` verirseniz önce o adres denenir, ulaşılamazsa ağ yine taranır:
+With `--target`, that address is tried first and the network is scanned if it cannot be reached:
 
 ```powershell
 python ptp_link_test.py --mode client --target 192.168.2.10
 ```
 
-Sırasıyla: erişilebilirlik → 50 yoklamalık gecikme/jitter/kayıp → 10 sn upload → 10 sn download → **Özet Rapor + Değerlendirme**.
+Order: reachability → 50 latency/jitter/loss probes → 10 s upload → 10 s download → **summary + assessment**.
 
-Sonucu JSON olarak kaydetmek için:
-
-```powershell
-python ptp_link_test.py --mode client --target 192.168.2.10 --save-json sonuc_2026-11-28.json
-```
-
-### Adım 3: Canlı hizalama / TX Power ayarı
+To save the result as JSON:
 
 ```powershell
-python ptp_link_test.py --mode live --target 192.168.2.10
+python ptp_link_test.py --mode client --save-json result.json
 ```
 
-Her saniye bir satır yazar: `RTT ort (min/max) | Jitter | Kayıp | Toplam kayıp | Durum (MÜKEMMEL/İYİ/ORTA/KÖTÜ/YANIT YOK)`. Anteni çevirirken veya Tenda arayüzünde TX Power değiştirirken izleyin. `CTRL + C` ile çıkılır ve özet yazılır (`--save-json` verilmişse saniyelik veriler de kaydedilir).
-
-### Tek komutla test + canlı izleme
+### Step 3: Live alignment / TX power
 
 ```powershell
-python ptp_link_test.py --mode client --target 192.168.2.10 --live-after
+python ptp_link_test.py --mode live
 ```
 
-> Roller tersine çevrilebilir: sunucuyu laptopta, client'ı PC'de çalıştırabilirsiniz. "Upload" her zaman client→server yönüdür.
+Prints one line per second: `RTT avg (min/max) | Jitter | Loss | Total loss | Status (EXCELLENT/GOOD/FAIR/POOR/NO REPLY)`. Watch it while turning the antenna or changing TX power. `CTRL + C` exits and prints a summary (`--save-json` also saves the per-second data).
 
-### Faydalı seçenekler
+### Test and live mode in one command
 
-| Seçenek | Varsayılan | Açıklama |
+```powershell
+python ptp_link_test.py --mode client --live-after
+```
+
+> The roles can be swapped: run the server on the laptop and the client on the PC. "Upload" is always client→server.
+
+### Useful options
+
+| Option | Default | Meaning |
 |---|---|---|
-| `--lang` | `auto` | `tr`, `en` ya da `auto` (Windows dili) |
-| `--port` | 52010 | TCP+UDP port (iki tarafta aynı olmalı) |
-| `--duration` | 10 | Her hız testinin ölçüm süresi (sn, en fazla 599) |
-| `--omit` | 1 | Sayılmayan ısınma süresi (sn) |
-| `--streams` | 4 | Paralel TCP akışı (en fazla 32). Hat kapasitesine ulaşılamıyorsa 8 deneyin, tek akış davranışı için 1 |
-| `--count` / `--interval` | 50 / 0.1 | Gecikme testi yoklama sayısı / aralığı (sn) |
-| `--timeout` | 1.0 | Yoklama zaman aşımı (sn) |
-| `--tests` | `latency,upload,download` | Örn. sadece hız: `--tests upload,download` |
-| `--live-probes` | 5 | Canlı modda saniyedeki yoklama sayısı |
-| `--no-ping` | – | Sistem ping adımını atla |
-| `--save-json DOSYA` | – | Sonuçları tarih-saatle JSON'a kaydet |
+| `--lang` | `auto` | `tr`, `en` or `auto` (Windows language) |
+| `--port` | 52010 | TCP+UDP port (the same on both sides) |
+| `--duration` | 10 | Measuring time of each speed test (s, at most 599) |
+| `--omit` | 1 | Warm-up time that is not counted (s) |
+| `--streams` | 4 | Parallel TCP streams (at most 32). Try 8 if the link is not filled, 1 for single-stream behaviour |
+| `--count` / `--interval` | 50 / 0.1 | Number of latency probes / time between them (s) |
+| `--timeout` | 1.0 | Probe timeout (s) |
+| `--tests` | `latency,upload,download` | Speed only, for example: `--tests upload,download` |
+| `--live-probes` | 5 | Probes per second in live mode |
+| `--no-ping` | – | Skip the system ping step |
+| `--save-json FILE` | – | Save the results with date and time to JSON |
 
-Uzun dayanıklılık testi örneği (60 sn, 8 akış):
+Long endurance test (60 s, 8 streams):
 
 ```powershell
-python ptp_link_test.py --mode client --target 192.168.2.10 --duration 60 --streams 8 --save-json uzun_test.json
+python ptp_link_test.py --mode client --duration 60 --streams 8 --save-json long_test.json
 ```
 
 </details>
 
 ---
 
-## 4. Sonuçları yorumlama (150 m, 11ac, 23 dBi PtP için kaba referans)
+## 4. Reading the results (rough guide for 150 m, 11ac, 23 dBi PtP)
 
-| Metrik | İyi | Kabul edilebilir | Sorunlu |
+| Metric | Good | Acceptable | Problem |
 |---|---|---|---|
-| Throughput (80 MHz, 2x2) | 450–600+ Mbps | 300–450 Mbps | < 300 Mbps veya ~94 Mbps'te sabit |
-| RTT ortalama | 1–3 ms | 3–6 ms | > 6 ms veya sık ani sıçramalar |
+| Throughput (80 MHz, 2x2) | 450–600+ Mbps | 300–450 Mbps | < 300 Mbps, or stuck at ~94 Mbps |
+| Average RTT | 1–3 ms | 3–6 ms | > 6 ms, or frequent spikes |
 | Jitter | < 1 ms | 1–2 ms | > 2 ms |
-| Paket kaybı | %0 | < %0.5 | > %1 |
+| Packet loss | 0% | < 0.5% | > 1% |
 
 ---
 
-## 5. Düşük hız / yüksek jitter hızlı kontrol listesi
+## 5. Checklist for low speed / high jitter
 
-**Kablo ve Ethernet tarafı**
-- [ ] Sonuç **~90–95 Mbps'te takılıyorsa** bir Ethernet bağlantısı 100 Mbps'e düşmüş demektir. *Ağ Bağlantıları → Adaptör → Durum → Hız* değeri **1.0 Gbps** olmalı. Kablo (Cat5e/Cat6, 8 telin tamamı bağlı), RJ45 sıkımı, PoE adaptörünün LAN portu ve Tenda'nın LAN portu kontrol edilmeli. Kısa ve sağlam bir kabloyla tek tek deneyin.
-- [ ] Dış mekân kablosunda nem, oksitlenmiş konnektör veya ezilme olup olmadığına bakın.
-- [ ] PoE adaptörünün **PoE** ve **LAN** portlarının ters takılmadığından emin olun.
+> <img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> **Hız düşük mü?** Kontrol listesinin Türkçesi [Türkçe README'de](README.tr.md#5-düşük-hız--yüksek-jitter-hızlı-kontrol-listesi).
 
-**Kablosuz (Tenda O9 arayüzü)**
-- [ ] **Sinyal seviyesi**: hedef yaklaşık **-50 ile -65 dBm**. 150 m'de 23 dBi çanaklarla **-40 dBm'den güçlü** sinyal, alıcı doygunluğu (saturation) yapar ve hızı düşürüp jitter'ı artırır. **TX Power'ı düşürün.**
-- [ ] **SNR / gürültü**: Gürültü tabanı yüksekse (örn. -85 dBm yerine -75 dBm) **kanal değiştirin** (149/153/157/161/165 arasında deneyin) ve site survey/spektrum özelliğiyle boş kanal arayın.
-- [ ] **Kanal genişliği 80 MHz** mi? 20/40 MHz'te 450+ Mbps beklenmez. Parazit çoksa 40 MHz daha *kararlı* olabilir; jitter'a bakarak karar verin.
-- [ ] **Hizalama**: canlı modda kayıp %0 ve RTT en düşük/sabit olana kadar yatay, sonra dikey ince ayar yapın. Tenda arayüzündeki sinyal göstergesiyle birlikte kullanın.
-- [ ] **Fresnel bölgesi**: hat üzerinde ağaç, çatı veya bina kenarı olmamalı. 150 m'de 5.8 GHz için Fresnel yarıçapı orta noktada ~1.4 m'dir, antenleri gerekirse yükseltin.
-- [ ] Her iki uçta **firmware güncel** ve modlar doğru (AP ↔ Client/Station) olmalı. Tenda'nın varsa TDMA/PtP optimizasyon seçeneğini deneyin.
-- [ ] **Upload/Download asimetrisi** varsa iki uçtaki TX Power ve sinyal değerlerini karşılaştırın. Bir taraf doygunlukta, diğeri zayıf olabilir.
+**Cable and Ethernet**
+- [ ] If the result is **stuck at ~90–95 Mbps**, one Ethernet link has dropped to 100 Mbps. *Network Connections → adapter → Status → Speed* must show **1.0 Gbps**. Check the cable (Cat5e/Cat6, all 8 wires), the RJ45 plugs, the LAN port of the PoE adapter and of the bridge. Try a short, known-good cable, one link at a time.
+- [ ] Look for moisture, oxidised connectors or crushed spots on outdoor cable.
+- [ ] Make sure the **PoE** and **LAN** ports of the PoE adapter are not swapped.
 
-**Bilgisayar tarafı**
-- [ ] Laptop **prizde** ve güç planı "Yüksek performans" olmalı. Ethernet adaptöründe *Enerji Tasarruflu Ethernet (EEE)* / *Green Ethernet* kapatılmalı.
-- [ ] Laptop **Wi-Fi kapalı** olmalı ("Kaynak arayüz" satırı Ethernet IP'sini göstermeli).
-- [ ] VPN, antivirüs ağ filtresi ve yoğun arka plan indirmeleri test sırasında kapalı olmalı.
-- [ ] Önce iki bilgisayarı **doğrudan tek kabloyla** bağlayıp test edin. Bu, PC/NIC'in kendi tavanını gösterir (≈940 Mbps beklenir). Böylece sorunun köprüde mi bilgisayarda mı olduğunu ayırabilirsiniz.
-- [ ] Hız tavanda değilse `--streams 8` deneyin. Tek akışla (`--streams 1`) düşük, çok akışla yüksekse sorun gecikme/pencere kaynaklıdır, hat kapasitesi değildir.
+**Wireless (Tenda O9 web page)**
+- [ ] **Signal level:** aim for about **-50 to -65 dBm**. At 150 m with 23 dBi antennas, a signal **stronger than -40 dBm** saturates the receiver, which lowers speed and raises jitter. **Lower the TX power.**
+- [ ] **SNR / noise:** if the noise floor is high (e.g. -75 dBm instead of -85 dBm), **change the channel** (try 149/153/157/161/165) and look for a free one with the site survey.
+- [ ] Is the **channel width 80 MHz**? Do not expect 450+ Mbps at 20/40 MHz. With much interference 40 MHz can be *more stable*; decide by the jitter.
+- [ ] **Alignment:** in live mode, fine-tune horizontally, then vertically, until loss is 0% and RTT is lowest and steady.
+- [ ] **Fresnel zone:** no trees, roofs or building edges on the path. At 150 m and 5.8 GHz the radius is about 1.4 m at the midpoint; raise the antennas if needed.
+- [ ] **Firmware is current** on both ends and the modes are right (AP ↔ Client/Station).
+- [ ] **Upload/download differ:** compare TX power and signal at both ends. One side may be saturated and the other weak.
 
-**Bağlanamıyorsa**
-- [ ] Sunucu "port açılamadı" (WinError 10013) diyorsa Windows portu Hyper-V / WSL / Docker için ayırmış olabilir. `netsh int ipv4 show excludedportrange protocol=udp` ile bakın ve **iki makinede de aynı** başka portu seçin.
-- [ ] Sunucu çalışıyor mu, IP doğru mu, iki makine aynı alt ağda mı?
-- [ ] Sunucu makinede güvenlik duvarı izni **Ortak (Public)** profil için de verildi mi? (Bkz. 2.3)
-- [ ] Gecikme testinde %100 kayıp var ama hız testi çalışıyorsa UDP 52010 engellenmiştir ya da iki bilgisayarda farklı sürümler vardır. UDP kuralını ekleyin, sürümleri eşitleyin.
-- [ ] Sistem ping'i 0 yanıt veriyor ama TCP `hello` başarılıysa ICMP engellenmiştir. Bu durum test için sorun değildir.
+**Computers**
+- [ ] The laptop is **plugged in** with the "High performance" power plan. Turn off *Energy Efficient Ethernet (EEE)* / *Green Ethernet* on the Ethernet adapter.
+- [ ] The laptop's **Wi-Fi is off** (the "Path" line shows Ethernet).
+- [ ] VPNs, antivirus network filters and heavy background downloads are off during the test.
+- [ ] First connect the two computers **directly with one cable** and test. This shows the limit of the computers themselves (about 940 Mbps expected), so you can tell whether the bridge or a computer is the problem.
+- [ ] If the speed is below the limit, try `--streams 8`. If one stream (`--streams 1`) is slow and many are fast, the cause is latency/window size, not link capacity.
+
+**If it does not connect**
+- [ ] If the server says "could not open port" (WinError 10013), Windows may have reserved the port for Hyper-V / WSL / Docker. Check with `netsh int ipv4 show excludedportrange protocol=udp` and choose another port, **the same one on both computers**.
+- [ ] Is the server running, is the IP right, are both computers in the same subnet?
+- [ ] Is the firewall permission on the server computer also given for the **Public** profile? (See 2.3)
+- [ ] If the latency test shows 100% loss but the speed test works, either UDP 52010 is blocked or the two computers run different versions.
+- [ ] If system ping gets 0 replies but TCP `hello` works, ICMP is blocked. This does not affect the test.
 
 ---
 
-## Lisans
+## License
 
 [MIT](LICENSE)
+
+---
+
+<p align="center"><img src="assets/flag-tr.svg" alt="🇹🇷" height="14"> Türkiye'den sevgiler · <a href="README.tr.md">Türkçe README</a></p>
