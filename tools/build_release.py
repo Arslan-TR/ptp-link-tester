@@ -15,6 +15,8 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["BASLAT-START.bat", "setup.ps1", "ptp_gui.pyw", "ptp_link_test.py", "README.md", "README.en.md",
          "IKINCI_BILGISAYAR.md", "SECOND_PC.md", "LICENSE"]
+for d, _, names in sorted(os.walk(os.path.join(ROOT, "assets"))):
+    FILES += [os.path.relpath(os.path.join(d, n), ROOT).replace("\\", "/") for n in sorted(names) if n.endswith(".png")]
 TOP = "PtP-Link-Tester/"
 
 

@@ -10,6 +10,7 @@ Tum olcum mantigi ptp_link_test.py icindedir; bu dosya ayni klasorde olmalidir.
 """
 
 import json
+import math
 import os
 import queue
 import re
@@ -18,6 +19,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
@@ -194,18 +196,38 @@ ptp.EN.update({
         "GOOD",
     "KÖTÜ":
         "POOR",
+    "Bu bilgisayar":
+        "This computer",
+    "Karşı uç":
+        "Other end",
+    "Karşı uç aranıyor":
+        "Searching for the other end",
+    "Karşı uç bulundu":
+        "Other end found",
+    "Sinyal yayınlanıyor":
+        "Sending the signal",
+    "Gecikme ölçülüyor":
+        "Measuring latency",
+    "%d yoklama · ort. %.2f ms":
+        "%d probes · avg %.2f ms",
 })
 FW_REMOTE = "localsubnet,169.254.0.0/16,fe80::/10"
 
 # ---- renkler ----
-BG = "#f4f5f7"
-CARD = "#ffffff"
-INK = "#1d2330"
-MUTED = "#6b7280"
-ACCENT = "#2563eb"
-GOOD = "#16a34a"
-WARN = "#d97706"
-BAD = "#dc2626"
+BG = "#0c1638"
+CARD = "#14214f"
+FIELD = "#0a1230"
+LINE = "#2b3b78"
+GRID = "#1f2d63"
+INK = "#eaf1ff"
+MUTED = "#a3b3dd"
+OFF = "#6476ab"      # devre disi yazi
+ACCENT = "#2568f0"
+BEAM = "#5cc8ff"
+GOOD = "#4ade94"
+WARN = "#ffb454"
+BAD = "#ff7a7a"
+DISPLAY = "Bahnschrift"   # Windows 10/11 ile gelir; yoksa main() Segoe UI'ye duser
 QUALITY_COLORS = {"MUKEMMEL": GOOD, "IYI": GOOD, "ORTA": WARN, "KOTU": BAD, "YANIT YOK": BAD}
 QUALITY_TEXT = {"MUKEMMEL": "MÜKEMMEL", "IYI": "İYİ", "ORTA": "ORTA", "KOTU": "KÖTÜ",
                 "YANIT YOK": "YANIT YOK"}
@@ -393,12 +415,12 @@ def search_worker(port):
 # --------------------------------------------------------------------------- #
 class Card:
     def __init__(self, parent, title, unit):
-        self.frame = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground="#e5e7eb")
+        self.frame = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=LINE)
         tk.Label(self.frame, text=title, bg=CARD, fg=MUTED,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(10, 0))
         row = tk.Frame(self.frame, bg=CARD)
         row.pack(anchor="w", padx=12)
-        self.value = tk.Label(row, text="—", bg=CARD, fg=INK, font=("Segoe UI", 22, "bold"))
+        self.value = tk.Label(row, text="—", bg=CARD, fg=INK, font=(DISPLAY, 24))
         self.value.pack(side="left")
         tk.Label(row, text=" " + unit, bg=CARD, fg=MUTED,
                  font=("Segoe UI", 10)).pack(side="left", anchor="s", pady=(0, 6))
@@ -414,6 +436,124 @@ class Card:
         self.set("—", " ")
 
 
+class Hero:
+    """Ust sahne: iki canak ve aralarindaki demet.
+
+    Demet olcumun kendisidir: her cubuk bir gecikme yoklamasi, kirmizi cubuk kayip yoklama.
+    Gecikme olculurken bilerek animasyon yapilmaz; cizim, olcum sonucunu bozmasin.
+    """
+    H, BEAM_Y, FEED, AMP = 160, 88, 152, 24
+    MOVING = ("search", "server", "upload", "download")
+
+    def __init__(self, parent):
+        dpi = parent.winfo_fpixels("1i") / 96.0
+        tag, self.k = ("200", 2.0) if dpi >= 1.9 else ("150", 1.5) if dpi >= 1.4 else ("100", 1.0)
+        self.c = tk.Canvas(parent, height=int(self.H * self.k), bg=BG, highlightthickness=0)
+        self.img = {}
+        for part in ("sky", "left", "right"):
+            try:
+                self.img[part] = tk.PhotoImage(
+                    master=parent, file=os.path.join(HERE, "assets", "ui", "%s-%s.png" % (part, tag)))
+            except tk.TclError:   # gorsel yoksa program yine calisir
+                pass
+        self.state, self.text, self.color = "idle", "", MUTED
+        self.remote, self.samples, self.corner = "", [], None
+        self.t, self.job = 0, None
+        self.c.bind("<Configure>", lambda e: self.draw())
+        self.c.bind("<Destroy>", lambda e: self._cancel())
+
+    def _cancel(self):
+        if self.job:
+            self.c.after_cancel(self.job)
+            self.job = None
+
+    def show(self, state, text="", color=MUTED, samples=None, remote=None):
+        self.state, self.text, self.color = state, text, color
+        self.samples = list(samples or [])
+        if remote is not None:
+            self.remote = remote if len(remote) <= 24 else remote[:23] + "…"
+        self.draw()
+
+    def caption(self, text):
+        self.text = text
+        self.c.itemconfigure("caption", text=text)
+
+    def draw(self):
+        self._cancel()
+        c, k, w = self.c, self.k, max(self.c.winfo_width(), 200)
+        c.delete("all")
+        if "sky" in self.img:
+            c.create_image(w / 2, 0, image=self.img["sky"], anchor="n")
+        if "left" in self.img and "right" in self.img:
+            c.create_image(0, 0, image=self.img["left"], anchor="nw")
+            c.create_image(w, 0, image=self.img["right"], anchor="ne")
+        c.create_text(w / 2, 24 * k, text="PtP Link Tester", fill="#ffffff", font=(DISPLAY, 19, "bold"))
+        c.create_text(w / 2, 46 * k, text=T("  internetsiz yerel hız / gecikme testi").strip(),
+                      fill=MUTED, font=("Segoe UI", 9))
+        side, low = (self.FEED + 14) * k, 134 * k
+        c.create_text(side, low, text=T("Bu bilgisayar"), anchor="w", fill=INK, font=("Segoe UI", 9))
+        c.create_text(w - side, low, text=self.remote or T("Karşı uç"), anchor="e", fill=INK,
+                      font=("Segoe UI", 9))
+        c.create_text(w / 2, low, text=self.text, fill=self.color, font=("Segoe UI", 10, "bold"),
+                      tags="caption")
+        if self.corner:
+            c.create_window(w - 12, 12, window=self.corner, anchor="ne")
+        self._beam()
+
+    def _tick(self):
+        self.job = None
+        self.t += 1
+        self._beam()
+
+    def _beam(self):
+        c, k = self.c, self.k
+        c.delete("beam")
+        x0, x1, y = self.FEED * k, max(self.c.winfo_width(), 200) - self.FEED * k, self.BEAM_Y * k
+        if x1 - x0 < 40:
+            return
+        amp, span, st = self.AMP * k, x1 - x0, self.state
+
+        def bar(x, h, color, width=2):
+            c.create_line(x, y - h, x, y + h + 1, fill=color, width=width * k, tags="beam")
+
+        def core(outer, mid, inner):
+            for width, color in ((7, outer), (4, mid), (2, inner)):
+                c.create_line(x0, y, x1, y, fill=color, width=width * k, tags="beam")
+
+        if st in ("idle", "search", "server"):
+            c.create_line(x0, y, x1, y, fill="#4a62ad", width=2 * k, dash=(3, 6), tags="beam")
+        if st in ("search", "server"):          # canaktan yayilan sinyal
+            for i in range(3):
+                f = ((self.t / 26.0) + i / 3.0) % 1.0
+                r = (10 + f * min(span * 0.42, 190 * k / 1.0))
+                h = min(r * 0.55, amp * 1.25)
+                c.create_arc(x0 + r - h * 0.7, y - h, x0 + r, y + h, start=-80, extent=160, style="arc",
+                             outline=("#d6f1ff", BEAM, "#3a86d8", "#2c5aa8")[int(f * 4)], width=2 * k, tags="beam")
+        elif st in ("upload", "download"):      # veri yonunde akan demet
+            core("#1f4f9c", "#3e9bef", "#ddf4ff")
+            step, sign = 6 * k, -1 if st == "upload" else 1
+            for i in range(1, int(span / step)):
+                p = i * 0.42 + sign * self.t * 0.9
+                h = amp * math.sin(math.pi * i * step / span) * abs(math.sin(p * 0.37) * (0.55 + 0.45 * math.sin(p * 1.9)))
+                bar(x0 + i * step, max(h, 2), BEAM)
+        elif st != "idle":
+            core("#1c3f80", "#2f74c4", "#cfeaff")
+            n = len(self.samples)
+            if n:
+                good = [v for v in self.samples if v is not None]
+                top = max(2.0, max(good) * 1.1 if good else 2.0)
+                step = min(14 * k, span / (n + 1.0))
+                start = (x0 + x1) / 2 - step * (n - 1) / 2
+                for i, v in enumerate(self.samples):
+                    x = start + i * step
+                    if v is None:
+                        bar(x, amp * 1.15, "#ff3d57", 4)
+                    else:
+                        bar(x, max(amp * v / top, 2), self.color)
+        if st in self.MOVING:
+            self.job = c.after(100, self._tick)
+
+
 class App:
     def __init__(self, root):
         self.root = root
@@ -426,19 +566,12 @@ class App:
 
         root.title("PtP Link Tester")
         root.configure(bg=BG)
-        root.minsize(800, 660)
-        style = ttk.Style()
         try:
-            style.theme_use("clam")
+            self.icon = tk.PhotoImage(master=root, file=os.path.join(HERE, "assets", "ui", "icon.png"))
+            root.iconphoto(True, self.icon)
         except tk.TclError:
             pass
-        style.configure("TFrame", background=BG)
-        style.configure("TLabel", background=BG, foreground=INK, font=("Segoe UI", 10))
-        style.configure("TRadiobutton", background=BG, font=("Segoe UI", 10))
-        style.configure("Accent.TButton", font=("Segoe UI", 10, "bold"), foreground="white",
-                        background=ACCENT, padding=(16, 6))
-        style.map("Accent.TButton", background=[("disabled", "#93b4f5"), ("active", "#1d4ed8")])
-        style.configure("TButton", font=("Segoe UI", 10), padding=(12, 6))
+        self._style(ttk.Style())
 
         s = load_settings()
         self.lang = s.get("lang") if s.get("lang") in LANGS else "auto"
@@ -452,30 +585,78 @@ class App:
 
         self._build()
         self._on_mode()
+        self._fit()
         root.protocol("WM_DELETE_WINDOW", self._on_close)
         root.after(100, self._poll)
 
     # ---- yerlesim ----
+    def _style(self, style):
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        ui = ("Segoe UI", 10)
+        edge = {"bordercolor": LINE, "lightcolor": CARD, "darkcolor": CARD}
+        style.configure(".", background=BG, foreground=INK, font=ui, focuscolor=BEAM, **edge)
+        style.configure("TButton", background=CARD, foreground=INK, padding=(12, 6), **edge)
+        style.map("TButton", background=[("disabled", BG), ("active", "#1e2f6b")],
+                  foreground=[("disabled", OFF)], lightcolor=[("disabled", BG), ("active", "#1e2f6b")],
+                  darkcolor=[("disabled", BG), ("active", "#1e2f6b")])
+        style.configure("Accent.TButton", font=ui + ("bold",), foreground="#ffffff", background=ACCENT,
+                        padding=(16, 6), bordercolor=ACCENT, lightcolor=ACCENT, darkcolor=ACCENT)
+        style.map("Accent.TButton", foreground=[("disabled", OFF)],
+                  **{o: [("disabled", CARD), ("active", "#3f7dfb")]
+                     for o in ("background", "bordercolor", "lightcolor", "darkcolor")})
+        style.configure("Mode.Toolbutton", background=CARD, foreground=MUTED, padding=(18, 7), anchor="center",
+                        relief="flat", **edge)
+        style.map("Mode.Toolbutton", background=[("selected", ACCENT), ("active", "#1e2f6b")],
+                  foreground=[("selected", "#ffffff"), ("active", INK)],
+                  lightcolor=[("selected", ACCENT)], darkcolor=[("selected", ACCENT)])
+        style.configure("TCheckbutton", indicatorbackground=FIELD, indicatorforeground="#ffffff",
+                        upperbordercolor=MUTED, lowerbordercolor=MUTED)
+        style.map("TCheckbutton", background=[("active", BG)], foreground=[("disabled", OFF)],
+                  indicatorbackground=[("disabled", BG), ("selected", ACCENT)])
+        style.configure("TEntry", fieldbackground=FIELD, foreground=INK, insertcolor=INK, padding=3,
+                        bordercolor=LINE, lightcolor=FIELD, darkcolor=FIELD)
+        style.map("TEntry", fieldbackground=[("disabled", BG)], foreground=[("disabled", OFF)],
+                  bordercolor=[("focus", BEAM)], lightcolor=[("focus", BEAM), ("disabled", BG)])
+        style.configure("TCombobox", fieldbackground=CARD, foreground=INK, background=CARD, arrowcolor=INK, **edge)
+        style.map("TCombobox", fieldbackground=[("disabled", BG), ("readonly", CARD)],
+                  foreground=[("disabled", OFF)], background=[("active", "#1e2f6b")],
+                  selectbackground=[("readonly", CARD)], selectforeground=[("disabled", OFF), ("readonly", INK)],
+                  arrowcolor=[("disabled", OFF)], bordercolor=[("focus", BEAM)])
+        style.configure("Vertical.TScrollbar", background=LINE, troughcolor=FIELD, arrowcolor=MUTED,
+                        bordercolor=FIELD, lightcolor=LINE, darkcolor=LINE)
+        style.map("Vertical.TScrollbar", background=[("disabled", FIELD), ("active", OFF)],
+                  lightcolor=[("disabled", FIELD)], darkcolor=[("disabled", FIELD)])
+        for opt, val in (("background", CARD), ("foreground", INK), ("selectBackground", ACCENT),
+                         ("selectForeground", "#ffffff")):
+            self.root.option_add("*TCombobox*Listbox." + opt, val)
+
+    def _fit(self):
+        """En kucuk boyut: her sey gorunur, yalnizca kayit alani kisalir."""
+        r = self.root
+        r.update_idletasks()
+        line = tkfont.Font(root=r, font=self.logbox.cget("font")).metrics("linespace")
+        r.minsize(r.winfo_reqwidth(), r.winfo_reqheight() - 5 * line)
+
     def _build(self):
         pad = {"padx": 14}
-        head = ttk.Frame(self.root)
-        head.pack(fill="x", pady=(12, 4), **pad)
-        tk.Label(head, text="PtP Link Tester", bg=BG, fg=INK,
-                 font=("Segoe UI", 15, "bold")).pack(side="left")
-        tk.Label(head, text=T("  internetsiz yerel hız / gecikme testi"), bg=BG, fg=MUTED,
-                 font=("Segoe UI", 9)).pack(side="left", pady=(5, 0))
-        self.cmb_lang = ttk.Combobox(head, values=list(LANGS.values()), width=16, state="readonly",
+        self.hero = Hero(self.root)
+        self.hero.c.pack(fill="x")
+        self.cmb_lang = ttk.Combobox(self.hero.c, values=list(LANGS.values()), width=16, state="readonly",
                                      font=("Segoe UI", 9))
         self.cmb_lang.set(LANGS[self.lang])
-        self.cmb_lang.pack(side="right")
         self.cmb_lang.bind("<<ComboboxSelected>>", self._on_lang)
+        self.hero.corner = self.cmb_lang
 
         modes = ttk.Frame(self.root)
-        modes.pack(fill="x", pady=4, **pad)
+        modes.pack(fill="x", pady=(12, 6), **pad)
         for val, txt in (("client", T("Hız Testi")), ("live", T("Canlı İzleme (hizalama)")),
                          ("server", T("Sunucu (karşı uç)"))):
             ttk.Radiobutton(modes, text=txt, value=val, variable=self.mode,
-                            command=self._on_mode).pack(side="left", padx=(0, 16))
+                            style="Mode.Toolbutton",
+                            command=self._on_mode).pack(side="left", fill="x", expand=True)
 
         cfg = ttk.Frame(self.root)
         cfg.pack(fill="x", pady=6, **pad)
@@ -528,23 +709,24 @@ class App:
                                 anchor="w")
         self.quality.pack(fill="x", **pad)
 
-        self.canvas = tk.Canvas(self.root, height=130, bg=CARD, highlightthickness=1,
-                                highlightbackground="#e5e7eb")
+        self.canvas = tk.Canvas(self.root, height=110, bg=CARD, highlightthickness=1,
+                                highlightbackground=LINE)
         self.canvas.pack(fill="x", pady=(4, 8), **pad)
         self.canvas.bind("<Configure>", lambda e: self._draw_graph())
 
+        self.status = tk.Label(self.root, text=T("Hazır"), bg=FIELD, fg=MUTED, anchor="w",
+                               font=("Segoe UI", 9), padx=10, pady=4)
+        self.status.pack(fill="x", side="bottom")
+
         logf = ttk.Frame(self.root)
         logf.pack(fill="both", expand=True, pady=(0, 6), **pad)
-        self.logbox = tk.Text(logf, height=10, bg="#111827", fg="#d1d5db", insertbackground="white",
-                              font=("Consolas", 9), relief="flat", wrap="word")
+        self.logbox = tk.Text(logf, height=8, bg=FIELD, fg="#c9d6f5", insertbackground="white",
+                              font=("Consolas", 9), relief="flat", wrap="word",
+                              padx=8, pady=6, highlightthickness=0)
         sb = ttk.Scrollbar(logf, command=self.logbox.yview)
         self.logbox.configure(yscrollcommand=sb.set, state="disabled")
         sb.pack(side="right", fill="y")
         self.logbox.pack(side="left", fill="both", expand=True)
-
-        self.status = tk.Label(self.root, text=T("Hazır"), bg="#e5e7eb", fg=INK, anchor="w",
-                               font=("Segoe UI", 9), padx=10, pady=4)
-        self.status.pack(fill="x", side="bottom")
 
     def _on_lang(self, _event=None):
         """Dili degistir: pencereyi yeni dilde yeniden kur (kayitlar ve ayarlar korunur)."""
@@ -556,6 +738,7 @@ class App:
             w.destroy()
         self._build()
         self._on_mode()
+        self._fit()
         if old:
             self._log(old)
         if self.last_result:
@@ -638,6 +821,7 @@ class App:
         self._log(T("%s başlatıldı → %s (port %d)") % (T("Hız testi") if m == "client" else T("Canlı izleme"),
                                                     T("otomatik bul") if cfg["auto"] else cfg["target"],
                                                     cfg["port"]))
+        self.hero.show("search", T("Karşı uç aranıyor"), BEAM, remote="")
         self.worker = threading.Thread(target=target, args=(cfg, self.stop), daemon=True)
         self.worker.start()
         self._busy(True)
@@ -666,6 +850,7 @@ class App:
                 self._log("   • %s%s" % (ip, ptp.ip_note(ip)))
         self.quality.config(text=T("● Sunucu çalışıyor — sinyal yayınlanıyor (id %s, port %d)")
                             % (self.server.ident["id"], cfg["port"]), fg=GOOD)
+        self.hero.show("server", T("Sinyal yayınlanıyor"), GOOD, remote="")
         self.status.config(text=T("Sunucu dinliyor. Güvenlik duvarı sorarsa Özel + Ortak ağlara izin verin."))
         self._busy(True)
 
@@ -674,6 +859,7 @@ class App:
             self.server.shutdown()
             self.server = None
             self._log(T("Sunucu durduruldu."))
+            self.hero.show("idle")
             self.quality.config(text="")
             self.status.config(text=T("Hazır"))
             self._busy(False)
@@ -754,6 +940,7 @@ class App:
             if m and self.phase in ("upload", "download"):
                 card = self.c_up if self.phase == "upload" else self.c_down
                 card.set("%.0f" % float(m.group(2)), T("ölçülüyor… %s s") % m.group(1), MUTED)
+                self.hero.caption("%s  %.0f Mbps" % (self._arrow(), float(m.group(2))))
         elif kind == "status":
             self.status.config(text=item[1])
         elif kind == "path":
@@ -769,11 +956,17 @@ class App:
             if warn:
                 txt += "   ⚠ " + warn.split(":", 1)[-1].strip()
             self.path_lbl.config(text=txt, fg=WARN if warn else GOOD)
+            self.hero.show("ready", T("Karşı uç bulundu"), GOOD, remote=target)
         elif kind == "phase":
             self.phase = item[1]
+            if self.phase == "latency":
+                self.hero.show("ready", T("Gecikme ölçülüyor"), BEAM)
+            else:
+                self.hero.show(self.phase, self._arrow(), BEAM)
         elif kind == "latency":
             self._show_latency(item[1])
             self.series = item[1].get("samples_ms", [])
+            self._show_samples(BEAM)
             self._draw_graph()
         elif kind == "throughput":
             direction, tp = item[1], item[2]
@@ -791,6 +984,7 @@ class App:
             ok = res["assessment"] == [T("Belirgin bir sorun tespit edilmedi.")]
             self.quality.config(text=("✔ " if ok else "⚠ ") + res["assessment"][0],
                                 fg=GOOD if ok else WARN)
+            self._show_samples(GOOD if ok else WARN)
             self.status.config(text=T("Test tamamlandı."))
         elif kind == "live":
             st, cum = item[1], item[2]
@@ -801,6 +995,7 @@ class App:
             self.quality.config(text=T("● %s   (toplam kayıp %%%.2f, %d yoklama)")
                                 % (T(QUALITY_TEXT[q]), cum["loss_pct"], cum["sent"]),
                                 fg=QUALITY_COLORS[q])
+            self._show_samples(QUALITY_COLORS[q])
             self.last_result = {"tool": "ptp_link_test", "version": ptp.VERSION, "mode": "live",
                                 "timestamp": datetime.now().isoformat(timespec="seconds"),
                                 "target": self.target.get(), "summary": cum}
@@ -816,8 +1011,19 @@ class App:
             self.worker = None
             self.phase = None
             self._busy(False)
+            if self.hero.state != "samples":
+                self.hero.show("idle")
             if self.status.cget("text") != T("Test tamamlandı."):
                 self.status.config(text=T("Durduruldu.") if self.stop.is_set() else T("Hazır"))
+
+    def _arrow(self):
+        return "UPLOAD →" if self.phase == "upload" else "← DOWNLOAD"
+
+    def _show_samples(self, color):
+        good = [v for v in self.series if v is not None]
+        txt = (T("%d yoklama · ort. %.2f ms") % (len(self.series), round(sum(good) / len(good), 3))
+               if good else T("yanıt yok"))
+        self.hero.show("samples", txt, color, self.series)
 
     def _show_latency(self, st, cum=None):
         if st["received"]:
@@ -839,7 +1045,7 @@ class App:
         c = self.canvas
         c.delete("all")
         w, h = max(c.winfo_width(), 100), max(c.winfo_height(), 60)
-        left, top, bottom = 44, 12, h - 18
+        left, top, bottom = 44, 22, h - 18
         c.create_text(left, 4, text="RTT (ms)", anchor="nw", fill=MUTED, font=("Segoe UI", 8))
         data = self.series
         if not data:
@@ -850,7 +1056,7 @@ class App:
         ymax = max(2.0, (max(vals) if vals else 1.0) * 1.25)
         for frac in (0, 0.5, 1):
             y = bottom - frac * (bottom - top)
-            c.create_line(left, y, w - 10, y, fill="#eef0f3")
+            c.create_line(left, y, w - 10, y, fill=GRID)
             c.create_text(left - 6, y, text="%.1f" % (ymax * frac), anchor="e",
                           fill=MUTED, font=("Segoe UI", 8))
         n = max(len(data), 2)
@@ -859,28 +1065,43 @@ class App:
         for i, v in enumerate(data):
             x = left + i * step
             if v is None:
-                c.create_line(x, top, x, bottom, fill="#fca5a5", width=2)
+                c.create_line(x, top, x, bottom, fill=BAD, width=2)
                 if len(pts) >= 4:
-                    c.create_line(*pts, fill=ACCENT, width=2)
+                    c.create_line(*pts, fill=BEAM, width=2)
                 pts = []
                 continue
             pts += [x, bottom - min(v / ymax, 1) * (bottom - top)]
         if len(pts) >= 4:
-            c.create_line(*pts, fill=ACCENT, width=2)
+            c.create_line(*pts, fill=BEAM, width=2)
         elif len(pts) == 2:
-            c.create_oval(pts[0] - 2, pts[1] - 2, pts[0] + 2, pts[1] + 2, fill=ACCENT, outline="")
+            c.create_oval(pts[0] - 2, pts[1] - 2, pts[0] + 2, pts[1] + 2, fill=BEAM, outline="")
         c.create_text(w - 10, h - 4, text=T("kırmızı çizgi = kayıp yoklama"), anchor="se",
                       fill=MUTED, font=("Segoe UI", 8))
 
 
+def dark_title_bar(root):
+    """Windows 10/11: baslik cubugu da koyu olsun."""
+    try:
+        from ctypes import byref, c_int, windll
+        root.update_idletasks()
+        on = c_int(1)
+        windll.dwmapi.DwmSetWindowAttribute(windll.user32.GetParent(root.winfo_id()), 20, byref(on), 4)
+    except Exception:
+        pass
+
+
 def main():
+    global DISPLAY
     try:  # Windows'ta yuksek DPI'da bulanikligi onle (Tk olusturulmadan once)
         from ctypes import windll
         windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
     root = tk.Tk()
+    if DISPLAY not in tkfont.families(root):
+        DISPLAY = "Segoe UI"
     App(root)
+    dark_title_bar(root)
     root.mainloop()
 
 

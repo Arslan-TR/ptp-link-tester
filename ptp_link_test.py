@@ -51,7 +51,7 @@ import threading
 import time
 from datetime import datetime
 
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 DEFAULT_PORT = 52010
 
 MAGIC = b"PTP1"                         # yoklama (istemci -> sunucu)

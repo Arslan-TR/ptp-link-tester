@@ -1,21 +1,48 @@
-# PtP Link Tester
+<p align="center"><img src="assets/banner.png" alt="PtP Link Tester: iki çanak anten arasında kablosuz hat" width="100%"></p>
 
-**Türkçe** | [English](README.en.md)
+<p align="center"><b>İki bilgisayar arasındaki hattın gerçek hızını, gecikmesini ve kaybını internetsiz ölçer.</b></p>
 
-> **English:** Offline speed / latency / jitter / packet-loss tester for a local point-to-point link between two Windows PCs. Python standard library only, finds the other PC automatically. The program and docs are available in Turkish and English: **[read the English guide](README.en.md)**.
+<p align="center"><b>Türkçe</b> · <a href="README.en.md">English</a></p>
 
-İnternet olmadan, iki yerel bilgisayar arasındaki noktadan noktaya (PtP) bağlantının gerçek performansını ölçer. Tenda O9 5 GHz köprü için yazıldı ve onunla denendi; aynı yerel ağdaki her kablolu / kablosuz bağlantıda kullanılabilir:
-**Upload / Download (Mbps)**, **RTT min/ort/max (ms)**, **Jitter (ms)**, **Paket kaybı (%)**.
+<p align="center">
+  <a href="https://github.com/Arslan-TR/ptp-link-tester/releases/latest"><img src="https://img.shields.io/github/v/release/Arslan-TR/ptp-link-tester?label=son%20s%C3%BCr%C3%BCm&color=2568f0" alt="Son sürüm"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-16296b" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/Python-3.8%2B-16296b" alt="Python 3.8+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-16296b" alt="MIT"></a>
+</p>
 
-- `ptp_link_test.py`: ölçüm motoru ve komut satırı aracı
-- `ptp_gui.pyw`: basit masaüstü arayüzü (çift tıkla aç)
-- **Sıfır harici paket**: yalnızca Python standart kütüphanesi kullanılır (Python 3.8+, Windows öncelikli). `requirements.txt` gerekmez.
-- **Türkçe ve İngilizce**: dil Windows'a göre kendiliğinden seçilir, programdan değiştirilebilir (bkz. 1.2).
-- DNS, Speedtest sunucusu veya internet kullanmaz. Yalnızca yerel IP'ler üzerinden çalışır.
-- **İki bilgisayarda da aynı sürümü kullanın.** v1.2 ve sonrası bir sunucuya v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
-- İkinci bilgisayar için kısa talimat: [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
+> **English:** Offline speed / latency / jitter / packet-loss tester for a local point-to-point link between two Windows PCs. **[Read the English guide](README.en.md)**.
+
+<p align="center"><img src="assets/screenshot-tr.png" alt="Program penceresi: hız, gecikme, jitter ve paket kaybı kartları" width="820"><br><sub>Ekrandaki değerler örnektir.</sub></p>
+
+## Ne ölçer?
+
+| Ölçüm | Neyi gösterir |
+|---|---|
+| **Download / Upload** (Mbps) | Hattın iki yönde taşıdığı gerçek hız |
+| **Gecikme / RTT** (ms) | Bir paketin gidip dönme süresi (min / ort / max) |
+| **Jitter** (ms) | Gecikmenin ne kadar oynadığı |
+| **Paket kaybı** (%) | Yolda kaybolan yoklamaların oranı |
+
+- **Karşı bilgisayarı kendisi bulur**, IP girmeniz gerekmez.
+- **Canlı izleme** ile anteni çevirirken hattı saniye saniye görürsünüz.
+- **İnternet, DNS ya da Speedtest sunucusu kullanmaz**; yalnızca yerel ağda çalışır.
+- **Ek paket istemez**: yalnızca Python standart kütüphanesi. Taşınabilir pakette Python da hazır gelir.
+- **Türkçe ve İngilizce**: dil Windows'a göre seçilir, programdan değiştirilebilir.
+
+<p align="center"><img src="assets/topology-tr.png" alt="Masaüstü PC, Ethernet, köprü 1, 5 GHz kablosuz hat, köprü 2, Ethernet, laptop" width="100%"></p>
+
+Tenda O9 5 GHz köprü için yazıldı ve onunla denendi; aynı yerel ağdaki her kablolu / kablosuz bağlantıda kullanılabilir.
+
+### PtP mi, PTP mi?
+
+İsimler benziyor ama konular ayrı. Bu program **hattın performansını** ölçer, saat eşitlemez.
+
+<p align="center"><img src="assets/ptp-tr.png" alt="PtP noktadan noktaya bağlantıdır ve bu program onu ölçer. PTP saat eşitleme protokolüdür ve bu programın konusu değildir." width="100%"></p>
 
 > **Güvenlik:** Sunucu modunda kimlik doğrulama ve şifreleme yoktur; porta ulaşabilen herkes test başlatabilir. Yalnızca güvendiğiniz yerel ağda çalıştırın, portu internete açmayın ve iş bitince kapatın.
+
+> **İki bilgisayarda da aynı sürümü kullanın.** v1.2 ve sonrası bir sunucuya v1.1 istemcisiyle bağlanınca gecikme testi %100 kayıp gösterir.
 
 ---
 
@@ -25,8 +52,8 @@
 
 | Dosya | Kime uygun |
 |---|---|
-| `PtP-Link-Tester-…-offline-win64.zip` (~13 MB) | **Önerilen.** Python içinde gelir; internet ve kurulum gerekmez. 64 bit Windows 10/11 |
-| `PtP-Link-Tester-….zip` (~50 KB) | Python'u olanlar için. Python yoksa betik onu indirmeyi önerir |
+| `PtP-Link-Tester-…-offline-win64.zip` (~14 MB) | **Önerilen.** Python içinde gelir; internet ve kurulum gerekmez. 64 bit Windows 10/11 |
+| `PtP-Link-Tester-….zip` (~1 MB) | Python'u olanlar için. Python yoksa betik onu indirmeyi önerir |
 
 `BASLAT-START.bat` program dosyalarını, Python 3.8+ ve tkinter'ı, 52010 portunu ve güvenlik duvarı iznini denetler. Uygun Python yoksa size sorup python.org'daki resmî paketi (~35 MB) indirir, SHA-256 ile doğrular ve yalnızca bu klasördeki `runtime` içine açar. Sisteme kurulum yapmaz, yönetici izni istemez. Kaldırmak için klasörü silin (arayüzden güvenlik duvarı izni verdiyseniz önce **İzni Kaldır**'a basın).
 
@@ -34,14 +61,33 @@
 - Komut satırı aracı için: `BASLAT-START.bat --mode client`
 - Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü dosyalar imzalı değildir. Bu sayfadan indirdiyseniz **Ek bilgi → Yine de çalıştır** deyin. İsterseniz dosyayı sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştırın.
 
+### Üç adımda test
+
+1. Paketi **iki bilgisayarda da** açın, `BASLAT-START.bat` dosyasına çift tıklayın ve bir kez **Güvenlik Duvarı İzni**'ne basın.
+2. Birinde **Sunucu (karşı uç)** seçip **Sunucuyu Başlat**'a basın.
+3. Diğerinde **Hız Testi** seçiliyken **Testi Başlat**'a basın.
+
+İkinci bilgisayar için kısa talimat: [IKINCI_BILGISAYAR.md](IKINCI_BILGISAYAR.md)
+
+### Üstteki sahne ne anlatıyor?
+
+İki çanak arasındaki demet süs değildir, ölçümü gösterir:
+
+| Görüntü | Anlamı |
+|---|---|
+| Kesik çizgi | Bağlantı yok ya da test başlamadı |
+| Çanaktan yayılan dalgalar | Karşı uç aranıyor ya da sunucu sinyal yayıyor |
+| Akan demet | Hız testi sürüyor; akış yönü veri yönüdür |
+| Dikey çubuklar | Her çubuk bir gecikme yoklaması (canlı izlemede bir saniye); uzun çubuk yüksek gecikme |
+| Kalın kırmızı çubuk | Kayıp yoklama |
+
+Gecikme ölçülürken sahne bilerek hareketsiz kalır, çizim ölçümü etkilemesin.
+
 ---
 
 ## 1. Mimari özet
 
-```
- [Masaüstü PC] ──Ethernet── [Tenda O9 #1 AP] ~~~ 150 m 5 GHz ~~~ [Tenda O9 #2 Client] ──Ethernet── [Laptop]
-   --mode server                                                                     --mode client / live
-```
+Dosyalar: `ptp_link_test.py` ölçüm motoru ve komut satırı aracı, `ptp_gui.pyw` masaüstü arayüzüdür.
 
 | Bileşen | Protokol | Ne ölçer |
 |---|---|---|
@@ -57,7 +103,7 @@
 
 ---
 
-## 1.1 Otomatik bulma (v1.1)
+### 1.1 Otomatik bulma
 
 IP adresi girmeniz gerekmez. Sunucu açıkken istemci şunları yapar:
 
@@ -74,7 +120,7 @@ IP adresi girmeniz gerekmez. Sunucu açıkken istemci şunları yapar:
 
 **Uyarılar:** Seçilen yol Wi-Fi, sanal bağdaştırıcı ya da 1 Gbps altı Ethernet ise (ör. 100 Mbps'te takılı kablo) rapora ve arayüzdeki "Bağlantı yolu" satırına uyarı düşer.
 
-## 1.2 Dil
+### 1.2 Dil
 
 - **Otomatik:** Windows Türkçe ise Türkçe, değilse İngilizce açılır.
 - **Arayüz:** Sağ üstteki listeden *Otomatik / Auto*, *Türkçe* ya da *English* seçin. Seçim hatırlanır. Test ya da sunucu çalışırken değiştirilemez.
@@ -102,7 +148,10 @@ Test sırasında **laptop Wi-Fi'ını kapatın** (veya farklı bir alt ağda old
 Sunucu ilk açıldığında Windows izin penceresi çıkar. **Hem "Özel" hem "Ortak" ağlar** için izin verin.
 İnterneti olmayan ağlar Windows'ta genelde *"Tanımlanamayan ağ" → Ortak (Public)* profiline düşer. Sadece "Özel" seçerseniz bağlantı engellenir.
 
-Elle kural eklemek için (Yönetici PowerShell):
+<details>
+<summary><b>Kuralları elle eklemek ya da silmek</b> (Yönetici PowerShell)</summary>
+
+Eklemek için:
 
 ```powershell
 netsh advfirewall firewall add rule name="PtP Link Tester TCP" dir=in action=allow protocol=TCP localport=52010 remoteip=localsubnet,169.254.0.0/16,fe80::/10
@@ -132,13 +181,15 @@ netsh advfirewall firewall delete rule name="PtP Link Tester UDP"
 netsh advfirewall firewall delete rule name="PtP Link Tester Isaret"
 ```
 
+</details>
+
 Client tarafında giden bağlantılar için kural gerekmez. Araç standart kullanıcı yetkisiyle çalışır, 1024 üstü port kullanır.
 
 ---
 
 ## 3A. Arayüzle kullanım (en kolay yol)
 
-`ptp_link_test.py` ve `ptp_gui.pyw` dosyalarını **iki makinede de aynı klasöre** kopyalayın. Ardından **`ptp_gui.pyw` dosyasına çift tıklayın.** Konsol penceresi açılmaz. Komut satırından açmak isterseniz:
+Paketi ZIP'ten çıkardıysanız `BASLAT-START.bat` yeterlidir. Kaynak koddan çalıştırıyorsanız klasörün tamamını **iki makineye de** kopyalayın ve **`ptp_gui.pyw` dosyasına çift tıklayın.** Konsol penceresi açılmaz. Komut satırından açmak isterseniz:
 
 ```powershell
 python ptp_gui.pyw
@@ -148,11 +199,14 @@ python ptp_gui.pyw
 1. **Sunucu makine:** "Sunucu (karşı uç)" seçeneğini işaretleyip **Sunucuyu Başlat**'a basın. Sunucu kimlik sinyalini yaymaya başlar; log'da bağlı bağdaştırıcılar ve hızları listelenir.
 2. **Diğer makine:** "Hız Testi" seçili ve **"Sunucuyu otomatik bul"** işaretliyken **Testi Başlat**'a basın. Sunucu bulunur, bulunan adres Hedef IP kutusuna yazılır ve "Bağlantı yolu" satırında hangi bağdaştırıcıdan gidildiği görünür. **Ara** butonu test başlatmadan bulunan tüm sunucuları ve yolları listeler. Kutunun işaretini kaldırırsanız yazdığınız IP önce denenir, ulaşılamazsa yine ağ taranır.
 3. Testler: gecikme, upload ve download testleri sırayla çalışır. Kartlar renklenir (yeşil = iyi, turuncu = sınırda, kırmızı = sorunlu) ve alt satırda değerlendirme görünür. **JSON Kaydet** ile sonucu kaydedebilirsiniz.
-4. **Hizalama / TX Power:** "Canlı İzleme" seçeneğini işaretleyip **İzlemeyi Başlat**'a basın. Her saniye RTT, jitter ve kayıp güncellenir. Durum etiketi MÜKEMMEL / İYİ / ORTA / KÖTÜ olarak gösterilir. Grafikte RTT mavi çizgiyle, kayıp yoklamalar kırmızı çizgiyle görünür.
+4. **Hizalama / TX Power:** "Canlı İzleme" seçeneğini işaretleyip **İzlemeyi Başlat**'a basın. Her saniye RTT, jitter ve kayıp güncellenir. Durum etiketi MÜKEMMEL / İYİ / ORTA / KÖTÜ olarak gösterilir. Grafikte RTT mavi çizgiyle, kayıp yoklamalar kırmızı çizgiyle görünür; üstteki demet de aynı veriyi gösterir.
 
 Son girilen IP, port, süre ve akış değerleri `ptp_gui_settings.json` dosyasında saklanır. Arayüz de yalnızca Python standart kütüphanesini (tkinter) kullanır, ek kurulum gerekmez.
 
-## 3B. Komut satırıyla kullanım (adım adım)
+## 3B. Komut satırıyla kullanım
+
+<details>
+<summary><b>Adımları ve seçenekleri göster</b></summary>
 
 `ptp_link_test.py` dosyasını **iki makineye de** kopyalayın ve dosyanın bulunduğu klasörde PowerShell açın.
 
@@ -229,6 +283,8 @@ Uzun dayanıklılık testi örneği (60 sn, 8 akış):
 ```powershell
 python ptp_link_test.py --mode client --target 192.168.2.10 --duration 60 --streams 8 --save-json uzun_test.json
 ```
+
+</details>
 
 ---
 
