@@ -180,14 +180,14 @@ def ptp_vs(L):
     return w, h, svg(w, h, b)
 
 
-TR = {"pc": "Masaüstü PC", "laptop": "Laptop", "server": "Sunucu", "client": "Hız Testi / Canlı İzleme",
+TR = {"pc": "Masaüstü PC", "laptop": "Laptop", "server": "Sunucu", "client": "Hız Testi",
       "b1": "Köprü 1 (AP)", "b2": "Köprü 2 (İstemci)", "air": "5 GHz kablosuz hat",
       "foot": "Program iki uçta da çalışır. Aradaki hattın tamamını ölçer; internet kullanmaz.",
       "l_title": "PtP: noktadan noktaya bağlantı", "l_q": "İki nokta arasındaki hat ne kadar hızlı?",
       "l_a": "Hız · gecikme · jitter · paket kaybı", "l_yes": "Bu program bunu ölçer",
       "r_title": "PTP: saat eşitleme protokolü", "r_q": "İki cihazın saati birebir aynı mı?",
       "r_a": "IEEE 1588 Precision Time Protocol", "r_no": "Bu programın konusu değil"}
-EN = {"pc": "Desktop PC", "laptop": "Laptop", "server": "Server", "client": "Speed Test / Live Monitor",
+EN = {"pc": "Desktop PC", "laptop": "Laptop", "server": "Server", "client": "Speed Test",
       "b1": "Bridge 1 (AP)", "b2": "Bridge 2 (Client)", "air": "5 GHz wireless link",
       "foot": "The program runs at both ends. It measures the whole path between them, without internet.",
       "l_title": "PtP: point-to-point link", "l_q": "How fast is the link between two points?",
